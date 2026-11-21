@@ -64,7 +64,7 @@ import app.katty.core.TerminalSpec
 import app.katty.core.terminalIdentity
 import app.katty.core.terminals
 import app.katty.copyToClipboard
-import app.katty.openInDefaultBrowser
+import app.katty.platform.desktopIntegration
 import app.katty.readClipboard
 import app.katty.terminal.compose.Terminal
 import app.katty.ui.AgentGlyph
@@ -262,7 +262,7 @@ internal fun PaneView(spec: TerminalSpec, context: PaneContext, floating: Boolea
                         confirmPaste = context.actions.confirmPaste,
                         onOpenFile = context.actions.onOpenFile?.let { open -> { file -> open(spec.id, file) } },
                         // A page of the web goes to the browser of the user, whatever the IDE: the library sends it here, not to onOpenFile.
-                        onOpenLink = { url -> openInBrowser(url, openPage = ::openInDefaultBrowser) },
+                        onOpenLink = { url -> openInBrowser(url, openPage = desktopIntegration::openWebPage) },
                     )
                     }
                 }
