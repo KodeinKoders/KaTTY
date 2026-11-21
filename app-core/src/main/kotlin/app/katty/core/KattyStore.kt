@@ -3,6 +3,7 @@ package app.katty.core
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -74,7 +75,7 @@ public class KattyStore(
             return existing.id
         }
         val id = ProjectId(newId())
-        val projectName = name?.takeIf { it.isNotBlank() } ?: directory.trimEnd('/').substringAfterLast('/').ifEmpty { directory }
+        val projectName = name?.takeIf { it.isNotBlank() } ?: File(directory).name.ifEmpty { directory }
         // The project, and its first workspace, are given the environment of its folder (else the default one) as it is now: changing it later does
         // not change them.
         val environment = flow.value.settings.environmentForProject(directory)
