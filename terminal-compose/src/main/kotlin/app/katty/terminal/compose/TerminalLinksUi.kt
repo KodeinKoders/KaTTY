@@ -122,6 +122,9 @@ private val WEB_PAGE_EXTENSIONS = setOf("html", "htm")
 /** Whether [file] is a page of the web, a regular file that ends with `.html` or `.htm` (any case): a folder of that name is not. */
 public fun isWebPage(file: File): Boolean = file.isFile && file.extension.lowercase() in WEB_PAGE_EXTENSIONS
 
+// The path of a drive in a `file://` address: `/C:/Users/me`.
+private val WINDOWS_DRIVE_PATH = Regex("/[A-Za-z]:(/.*)?")
+
 /** What clicking a link does, which [linkAction] decides. */
 internal sealed interface LinkAction {
     /** The system opens the address: its browser, its mail program. */
@@ -130,10 +133,10 @@ internal sealed interface LinkAction {
     /** The web browser opens the page `.html` or `.htm` that is there. */
     data class BrowsePage(val file: File) : LinkAction
 
-    /** The Finder opens the folder. */
+    /** The Finder (File Explorer) opens the folder. */
     data class OpenFolder(val folder: File) : LinkAction
 
-    /** The Finder shows the file, selected in its folder: it is not opened. */
+    /** The Finder (File Explorer) shows the file, selected in its folder: it is not opened. */
     data class Reveal(val file: File) : LinkAction
 
     /** Nothing is opened. */
@@ -147,7 +150,7 @@ internal sealed interface LinkAction {
  * The exception is a page of the web (`.html`, `.htm`, see [isWebPage]): a browser shows it and starts nothing, so it is opened there.
  * A file of another machine, one that is not there, and any other scheme are refused.
  */
-internal fun linkAction(url: String): LinkAction {
+internal fun linkAction(url: String, windows: Boolean = isWindows): LinkAction {
     val uri = try {
         URI(url)
     } catch (_: Exception) {
@@ -159,7 +162,8 @@ internal fun linkAction(url: String): LinkAction {
             val host = uri.host ?: uri.authority
             if (!host.isNullOrEmpty() && host != "localhost") return LinkAction.Refuse("the file is on another machine")
             val path = uri.path?.takeIf { it.isNotEmpty() } ?: return LinkAction.Refuse("it names no file")
-            val file = File(path)
+            // On Windows the path of a drive comes after a slash (`file:///C:/Users/me`), which is no path of the system.
+            val file = File(if (windows && WINDOWS_DRIVE_PATH.matches(path)) path.substring(1) else path)
             when {
                 !file.exists() -> LinkAction.Refuse("there is no such file")
                 isWebPage(file) -> LinkAction.BrowsePage(file)
@@ -190,7 +194,14 @@ public fun openInBrowser(url: String, openPage: (File) -> Unit = ::browseFile) {
                 is LinkAction.Browse -> desktop?.isSupported(Desktop.Action.BROWSE)?.also { if (it) desktop.browse(action.uri) }
                 is LinkAction.BrowsePage -> true.also { openPage(action.file) }
                 is LinkAction.OpenFolder -> desktop?.isSupported(Desktop.Action.OPEN)?.also { if (it) desktop.open(action.folder) }
-                is LinkAction.Reveal -> desktop?.isSupported(Desktop.Action.BROWSE_FILE_DIR)?.also { if (it) desktop.browseFileDirectory(action.file) }
+                // Windows has no `BROWSE_FILE_DIR`: File Explorer shows a file selected in its folder with `/select,`, and opens nothing. The
+                // path is an argument of its own: Java puts one that has a space in quotes, and File Explorer does not read `"/select,C:\a b"`.
+                is LinkAction.Reveal -> if (isWindows) {
+                    ProcessBuilder("explorer.exe", "/select,", action.file.absolutePath).start()
+                    true
+                } else {
+                    desktop?.isSupported(Desktop.Action.BROWSE_FILE_DIR)?.also { if (it) desktop.browseFileDirectory(action.file) }
+                }
                 is LinkAction.Refuse -> true
             }
             if (supported != true) logger.warn("Not opening {}: this system has no way to", url)
