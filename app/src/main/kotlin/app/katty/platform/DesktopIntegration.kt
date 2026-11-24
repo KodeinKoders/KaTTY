@@ -1,6 +1,10 @@
 package app.katty.platform
 
+import app.katty.core.AgentDetection
 import app.katty.core.Ide
+import app.katty.core.InstalledShell
+import app.katty.core.UNIX_SHELL_FOLDERS
+import app.katty.core.detectUnixShells
 import app.katty.platform.macos.MacosDesktopIntegration
 import app.katty.platform.windows.WindowsDesktopIntegration
 import org.slf4j.LoggerFactory
@@ -38,6 +42,27 @@ internal interface DesktopIntegration {
 
     /** Keeps a held key from showing a menu of accents instead of repeating it, before the first key is typed. A failure is logged. */
     fun disablePressAndHold()
+
+    /** The shells that are installed, which the terminals can start (see `Settings.shell`). It looks at the disk: not for the UI thread. */
+    fun installedShells(): List<InstalledShell>
+}
+
+/**
+ * The shells of a Unix system: zsh, bash, fish and pwsh in the folders of the system and of Homebrew, in those of the `PATH` of the user's login shell
+ * (or the application's own), and in `/etc/shells`.
+ */
+internal fun unixShells(): List<InstalledShell> = try {
+    val path = AgentDetection.knownLoginPath ?: System.getenv("PATH").orEmpty()
+    val etcShells = File("/etc/shells").takeIf { it.isFile }?.readLines().orEmpty()
+    detectUnixShells(
+        UNIX_SHELL_FOLDERS + path.split(':').filter { it.isNotBlank() },
+        etcShells,
+        isExecutable = { File(it).let { file -> file.isFile && file.canExecute() } },
+        canonical = { runCatching { File(it).canonicalPath }.getOrDefault(it) },
+    )
+} catch (e: Exception) {
+    LoggerFactory.getLogger(DesktopIntegration::class.java).warn("Could not look for the shells", e)
+    emptyList()
 }
 
 /** The system browses the `file:` address of [page], which opens the application of its type. A failure is logged. */
@@ -67,5 +92,7 @@ internal val desktopIntegration: DesktopIntegration = when {
         override fun openWebPage(page: File) = browse(page)
 
         override fun disablePressAndHold() {}
+
+        override fun installedShells(): List<InstalledShell> = unixShells()
     }
 }

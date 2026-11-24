@@ -165,6 +165,10 @@ public enum class MainView {
  * @param environmentFilter Which environments the lists of projects and the board show (see [EnvironmentFilter]). It is kept for the next launch.
  * @param updateCheck How often the application looks for a new version of itself (see [UpdatePolicy]: an organization may impose it).
  * @param updateAction What it does with one that it finds.
+ * @param shell The shell that the terminals start (see [resolveShell]): `null` for the default one (the login shell, or PowerShell on Windows), the
+ * path of the program of a shell that was found on the machine ([InstalledShell.id]), or [CUSTOM_SHELL] for [shellCommand]. It is read when a shell
+ * starts: the terminals that run keep theirs.
+ * @param shellCommand The command line of a shell that the user typed, kept while another one is chosen so that choosing it again finds it.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -207,6 +211,8 @@ public data class Settings(
     val environmentFilter: EnvironmentFilter = EnvironmentFilter.NONE,
     val updateCheck: UpdateCheck = UpdateCheck.DAILY,
     val updateAction: UpdateAction = UpdateAction.INSTALL_ON_QUIT,
+    val shell: String? = null,
+    val shellCommand: String = "",
 ) {
     public companion object {
         public const val DEFAULT_LIGHT_COLOR_SCHEME: String = "Alabaster"

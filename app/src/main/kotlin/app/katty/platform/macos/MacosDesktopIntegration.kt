@@ -24,4 +24,6 @@ internal object MacosDesktopIntegration : DesktopIntegration {
     override fun openWebPage(page: java.io.File) = openInDefaultBrowser(page)
 
     override fun disablePressAndHold() = app.katty.platform.macos.disablePressAndHold()
+
+    override fun installedShells(): List<app.katty.core.InstalledShell> = app.katty.platform.unixShells()
 }
