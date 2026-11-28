@@ -23,6 +23,9 @@ KaTTY keeps your terminals organized in projects and workspaces, and shows at a 
 You start the agents yourself, in plain terminals, with the tools you already use.
 KaTTY displays and arranges them, and never reads or writes what an agent says.
 
+KaTTY runs on macOS, on Apple Silicon, and on Windows 11, on ARM64 and x64 processors.
+Linux is not supported yet.
+
 It is for you if you work on several repositories, or several tasks in one repository, with Claude Code, Codex or another agent running in each, and you are tired of hunting for the window that needs you.
 
 toc::[]
@@ -70,8 +73,8 @@ It also lists the commands that end in a terminal you are not looking at, a buil
 What finished stays there until you type or click in its terminal, or go to it: coming back to KaTTY is not enough.
 ⌘⇧J jumps to the next terminal that needs you, one that waits or one that finished.
 * When an agent you are not looking at needs you, finishes or fails, or a command ends there, a notice appears in the window.
-When it needs you or fails, KaTTY also plays the alert sound of macOS, so that you hear it from another application; "Sound when an agent needs you" in the settings turns it off.
-KaTTY does not send macOS notifications or badges.
+When it needs you or fails, KaTTY also plays the alert sound of the system, so that you hear it from another application; "Sound when an agent needs you" in the settings turns it off.
+KaTTY does not send notifications or badges of the system.
 * The header of each pane shows the agent or the program that runs in it, and the *git branch*, worktree or commit that the terminal is in.
 It follows a branch that an agent or your IDE checks out while a program runs.
 While a program works in another folder than its shell's, it is the branch of that folder.
@@ -156,7 +159,7 @@ Log in once in a terminal of each environment (`claude`, then `/login`), and che
 * The shell of your choice: your login shell by default (PowerShell on Windows), or zsh, bash, fish or PowerShell found on your Mac, the bash, zsh and fish of Git for Windows, MSYS2 and Cygwin on Windows, or any command you type.
 The new terminals start it, and the ones that run keep theirs.
 * 811 color schemes, with a picker that has a search, a light and dark filter and a live preview, and a scheme of its own for any terminal.
-The terminals follow the theme of the application: you choose one scheme for the light theme and one for the dark theme, and they change when macOS does in the System theme.
+The terminals follow the theme of the application: you choose one scheme for the light theme and one for the dark theme, and they change when your system goes from light to dark in the System theme.
 * The bundled JetBrains Mono, or any monospaced font of your system, from 8 to 32 points, with ligatures on or off.
 * A block, bar or underline cursor, blinking or steady, that the shell puts back at each prompt.
 * Settings for how the terminals behave: Option as Alt (left, right or both), the bell (visual, sound, both or off), the sound of an agent that needs you, copy on select, bold text in bright colors, a minimum contrast for text that is hard to read, and how much history a terminal keeps.
@@ -169,16 +172,16 @@ Click it to go back to where the command starts.
 * Select with the mouse by word, by line or by block, or with Shift and the arrow keys.
 Copy and paste are safe: what you paste cannot run commands behind your back.
 A middle click pastes the last selection.
-* Drop files from the Finder on a terminal to paste their paths, escaped for the shell: a screenshot for an agent, a file for a command.
+* Drop files from the Finder or File Explorer on a terminal to paste their paths, escaped for the shell: a screenshot for an agent, a file for a command.
 * Find in the terminal (⌘F), and jump from prompt to prompt (⌘↑ and ⌘↓) with zsh and bash.
 * Search in all terminals (⌘⇧F): the history of every terminal of every workspace, the last lines first, and a line opens its terminal there with the matches highlighted.
 * Export the history of a terminal to a file, from its menu or the palette: plain text, HTML with its colors for a browser, or ANSI for `cat` and `less -R`.
 * ⌘-click opens the links that programs print, and the addresses written in the text.
 * ⌘-click on the path of a file or a folder (`src/Foo.kt:42:5` in what a compiler printed, `README.adoc` in `git status`, `src` in `ls`) opens it in your IDE, a file at its line.
-KaTTY asks which IDE, or the Finder, and can keep the answer for the workspace; the workspace's menu changes it.
+KaTTY asks which IDE, or the Finder (File Explorer on Windows), and can keep the answer for the workspace; the workspace's menu changes it.
 * Images appear in the terminal: the Kitty graphics protocol.
 * The history has a scrollbar that hides when you do not use it.
-* The macOS line-editing keys work in the shell: ⌥← and ⌥→ move by word, ⌘← and ⌘→ go to the start and the end of the line, ⌘⌫ deletes to the start.
+* On a Mac, the line-editing keys of macOS work in the shell: ⌥← and ⌥→ move by word, ⌘← and ⌘→ go to the start and the end of the line, ⌘⌫ deletes to the start.
 * Dead keys and accents work, and programs that use the mouse or the Kitty keyboard protocol get them.
 A program can put text in your clipboard, and cannot read it.
 * When a program rings the terminal bell, a small ring pulses around the cursor (by default: it can also beep, or be off), even if the program has hidden it, and nothing else on the screen changes.
@@ -193,6 +196,13 @@ A shortcut has to include ⌘, which never reaches the programs in your terminal
 The keys that a terminal handles itself are listed there too, and are fixed.
 Every shortcut is also a command of the palette (⌘K), which shows its keys, and so are many things that have no shortcut.
 Escape is never used by the window, except to close what is open in front of it (the palette, a dialog, a list): it belongs to the programs in your terminals.
+
+The keys below are a Mac's.
+On Windows, KaTTY has the shortcuts of a PC, since Control alone belongs to the programs in your terminals and Control with Alt is AltGr:
+⌘ is Ctrl+Shift (⌘D is Ctrl+Shift+D), ⌘⇧ is Alt+Shift when Ctrl+Shift is another shortcut's, and ⌘⌥ is Alt+Shift.
+A few follow Windows Terminal: Alt and an arrow moves to a pane, Alt+Shift and an arrow moves its divider, Ctrl+PgUp and Ctrl+PgDn step through the workspaces (with Shift, the projects), Alt+1…9 goes to a workspace and Alt+Shift+1…9 to a pane.
+Ctrl+Shift+P opens the palette, Ctrl+, the settings, Ctrl+= Ctrl+- Ctrl+0 change the size of the text, and a terminal copies and pastes with Ctrl+Shift+C and Ctrl+Shift+V.
+The settings and the palette show the keys of your system, and a shortcut of your own needs Ctrl or Alt.
 
 === Projects, workspaces and panes
 
@@ -355,6 +365,7 @@ What more it can do depends on what each agent offers.
 
 Where a cell gives a version, it is the *minimum version*: the first one that tells KaTTY what it is doing, by reporting its state (OSC 7501).
 Older versions look like plain shells in the sidebar, and so do Junie, Aider, Cline, Kilo Code and Cursor Agent, which do not report yet.
+*not on Windows* marks what KaTTY cannot do on Windows (see the note under the table).
 
 [cols="2h,3,3,2,4"]
 |===
@@ -376,7 +387,7 @@ Older versions look like plain shells in the sidebar, and so do Junie, Aider, Cl
 | Yes
 | 1.4.0
 | 1.1.11
-| Yes (undocumented)
+| Yes (undocumented, not on Windows)
 
 | Copilot CLI
 | Yes
@@ -424,11 +435,11 @@ Older versions look like plain shells in the sidebar, and so do Junie, Aider, Cl
 | Yes
 | No
 | 7.2.44
-| 7.2.44
+| 7.2.44 (one per dir on Windows)
 
 | Pi
-| Yes (not its options)
-| 1.1.0
+| Yes (not its options, not on Windows)
+| 1.1.0 (not on Windows)
 | No
 | No
 
@@ -436,13 +447,13 @@ Older versions look like plain shells in the sidebar, and so do Junie, Aider, Cl
 | Yes
 | 18.8.7
 | 16.1.15
-| 18.4.9
+| 18.4.9 (not on Windows)
 
 | Cursor Agent
-| Yes
+| Yes (not on Windows)
 | No
 | No
-| 2026.10.19 (one per dir)
+| 2026.10.19 (one per dir, not on Windows)
 |===
 
 *Yes* means it works, as far as it was tried, and a version number means it works from that version on.
@@ -453,6 +464,20 @@ Crush, Goose and Cursor Agent give KaTTY nothing that ties a running process to 
 Aider keeps one chat file for each directory, which every Aider started there writes to.
 When another terminal of KaTTY runs the same agent in the same directory, KaTTY resumes neither: they come back with no conversation, and not each on the other's.
 A terminal that KaTTY itself started on a conversation of its own (`--resume`, `--session`) keeps that one.
+
+.On Windows
+*not on Windows* marks what KaTTY cannot do there, because Windows does not give it what it uses on macOS, or because the agent runs otherwise there:
+
+* Antigravity names its conversation only in a file that it keeps open, and Windows does not tell KaTTY which files a process has open: Antigravity starts again with no conversation.
+* Kilo Code names its session in a log that it keeps open, for the same reason: on Windows, KaTTY takes the newest conversation of its directory, so two Kilos in one directory come back on the same one.
+Where Kilo Code keeps its database on Windows was not checked.
+* Oh My Pi writes down the session of each terminal under the name of its tty, and a console of Windows has none: it starts again with no conversation.
+* Pi waits for the terminal to answer a question before it reports its state, and the console of Windows (ConPTY) does not pass that answer on to it: it reports nothing, unless `PI_PROGRAM_STATUS=1` is in its environment, which makes it report without asking, and then it has its card.
+It is not recognized either: on Windows it runs as `node`, and KaTTY knows it by the name that it gives its process on macOS.
+* Cursor Agent runs as `node` with a script, which KaTTY recognizes by a path written as macOS writes it, not as Windows does: it is not recognized there.
+
+What is said of Pi and Cursor Agent comes from what KaTTY does with how they run, not from running them on Windows.
+The other agents were not each tried on Windows either.
 
 WARNING: *Yes (undocumented)* means that resuming relies on files that the agent does not document (where it writes the identifier of its conversation), and may therefore break when the agent changes them: it then starts a new conversation.
 
@@ -477,7 +502,7 @@ Above the agents, one line says how many sessions are open across all the agents
 Antigravity needs version 1.1.11 or later.
 [#ai-command]
 * The *AI command* (the Agents page of the settings, which "AI command…" in the palette opens) is what KaTTY runs to ask an agent something, with `$PROMPT` for the question: the first line it prints is the answer.
-It is run by `/bin/sh` in the directory the question is about, with the `PATH` of your login shell.
+It is run by `/bin/sh` in the directory the question is about, with the `PATH` of your login shell, and on Windows by PowerShell, with the `PATH` of KaTTY.
 Until you set your own, it is the one of the first agent of the table above that is installed, in the order of the table, without a model (add `--model` to choose one).
 The field always shows the command in use: the *Agent* menu above it puts the command of another installed agent in it, and an empty field turns the AI off.
 The commands of the agents are:
@@ -491,7 +516,7 @@ A right click on the bar of any command offers them too, for that command, and *
 Your request, the shell and the directory are sent to the AI command, and the command it gives is shown, to be changed if need be, then typed at your prompt by *Type it*, without running it.
 What a command printed may hold secrets: it is only sent when you ask.
 Only Claude Code's was tried; the others come from each agent's documentation.
-* Claude Code, Antigravity, Copilot CLI, Junie, OpenCode, Crush, Aider, Goose, Cline, Kilo Code, Oh My Pi and Cursor Agent resume their conversation.
+* Claude Code, Antigravity, Copilot CLI, Junie, OpenCode, Crush, Aider, Goose, Cline, Kilo Code, Oh My Pi and Cursor Agent resume their conversation, but for Antigravity, Oh My Pi and Cursor Agent on Windows (see the note under the table).
 Codex and Pi start again with no conversation, on purpose: each can start a new conversation inside the program that runs (`/new`), nothing tells which one it is in, and coming back on an older one is worse than a new one.
 KaTTY finds the conversation in files that each agent keeps for itself and does not document: after an update that changes them, the agent starts a new conversation instead.
 OpenCode's session is the last one that it reported as working or waiting, so two OpenCodes in one directory are told apart once each has worked (before that, and before 2.1.0, it is the newest one of the directory).
@@ -509,17 +534,20 @@ Two Aiders in the same directory are not supported by Aider itself, which writes
 == Getting started
 
 There is no download yet: KaTTY is built from its sources.
-
-* A Mac with Apple Silicon, running macOS 13 or later.
-KaTTY is built for macOS 13, and has not been tried on it.
-* JDK 25.
-Gradle downloads it, and the JetBrains Runtime that the window needs, when they are missing.
-* The Xcode command line tools (`xcode-select --install`), and a network connection for the first build: it builds libghostty-vt from the `ghostty` submodule, with the Zig that Ghostty asks for, which Gradle downloads, and Zig fetches Ghostty's own dependencies.
+Gradle downloads JDK 25, and the JetBrains Runtime that the window needs, when they are missing.
+The first build needs a network connection: it builds libghostty-vt from the `ghostty` submodule, with the Zig that Ghostty asks for, which Gradle downloads, and Zig fetches Ghostty's own dependencies.
 
 [source,bash]
 ----
 git clone --recurse-submodules https://github.com/KodeinKoders/KaTTY.git   # or `git submodule update --init` in a checkout
 ----
+
+
+=== On macOS
+
+* A Mac with Apple Silicon, running macOS 13 or later.
+KaTTY is built for macOS 13, and has not been tried on it.
+* The Xcode command line tools (`xcode-select --install`).
 
 [source,bash]
 ----
@@ -540,25 +568,39 @@ scripts/install.sh                      # or `--dest /Applications`
 It replaces the application that is there, and refuses to while that one is running.
 A bundle that you built yourself is not quarantined, so macOS does not ask anything when it opens.
 
-On Windows 11 (ARM64 or x64), Zig brings what it links with, so nothing but Git is needed to build, and Gradle makes an installer:
+Each terminal starts your login shell by default (`$SHELL -l`).
+Your projects, workspaces and settings are kept in `~/Library/Application Support/KaTTY`.
+
+
+=== On Windows
+
+* Windows 11, on an ARM64 or an x64 processor.
+* Git, to clone the sources: Zig brings what it links with, so nothing else is needed to build.
 
 [source,powershell]
 ----
+.\gradlew.bat :app:run               # starts KaTTY
 .\gradlew.bat :app:packageMsi        # the installer, in app\build\compose\binaries\main\msi
 ----
 
+The installer is for the processor of the machine that builds it.
 It installs KaTTY for you alone, in `%LOCALAPPDATA%\KaTTY`, without administrator rights, and adds it to the Start menu; the installer of a later version replaces it.
 It is not signed, so Windows may warn you before you run it.
-On Windows, each terminal starts PowerShell by default (`pwsh` when it is installed, else Windows PowerShell), and your projects, workspaces and settings are kept in `%APPDATA%\KaTTY`.
 
-On macOS, each terminal starts your login shell by default (`$SHELL -l`).
-The *Shell* section of the Terminal page of the settings chooses another one.
-Your projects, workspaces and settings are kept in `~/Library/Application Support/KaTTY`.
-To try KaTTY without touching them, start it with `-Dkatty.support=/some/folder`.
+Each terminal starts PowerShell by default (`pwsh` when it is installed, else Windows PowerShell).
+Your projects, workspaces and settings are kept in `%APPDATA%\KaTTY`.
+
+
+=== On both
+
+The *Shell* section of the Terminal page of the settings chooses another shell than the default one.
+To try KaTTY without touching your projects and settings, start it with `-Dkatty.support=/some/folder`.
+
 
 === Updates
 
 A KaTTY installed from the disk image of a release updates itself to the latest release.
+This is on macOS only: on Windows, KaTTY does not update itself.
 The *Updates* page of the settings says how often it looks for one (hourly, daily, weekly, or only when you ask), and what it does with one it finds:
 
 * *Notify*: it says so in the title bar, and downloads it when you ask.
@@ -598,7 +640,11 @@ The disk image it names must still be signed by Kodein and notarized.
 
 == Limitations
 
-* macOS on Apple Silicon only, for now.
+* macOS on Apple Silicon and Windows 11 only: not Linux yet, nor a Mac with an Intel processor.
+* On Windows, KaTTY was tried in a Windows 11 virtual machine on ARM64; on x64, only its tests ran.
+It was not tried with a real keyboard there (Alt, AltGr, and Alt+Shift, which Windows may take to change the keyboard layout).
+* Some agents are not recognized or not resumed on Windows: see <<agent-compatibility>>.
+* Option as Alt and secure keyboard entry are only on macOS.
 * Input methods other than dead keys, such as the candidate windows of Chinese, Japanese and Korean input, are not supported.
 * Copilot CLI, Junie, Aider, Cline, Kilo Code and Cursor Agent do not tell KaTTY what they are doing yet.
 * The Option key types the characters of your keyboard layout unless you make it Alt in the settings, which was never tried on a real keyboard.
