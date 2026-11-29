@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTestApi::class)
+
 package app.katty.screens
 
 import androidx.compose.foundation.background
@@ -5,6 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runComposeUiTest
+import app.katty.ui.KattyTheme
 import app.katty.core.AgentState
 import app.katty.core.WorkspaceId
 import app.katty.terminals.RunTerminal
@@ -38,12 +45,35 @@ class RunTerminalViewTest {
                 render("run-dialog-ask-$theme-$suffix", 1400, 700, dark = dark) {
                     UiScale(scale) { RunDialog("", "/tmp", interrupts = false, onRun = { _, _ -> }, onCancel = {}, ask = { app.katty.core.AiAnswer.Command("make") }) }
                 }
+                // A command in the field: Ask AI is disabled, and dimmed whole.
+                render("run-dialog-ask-disabled-$theme-$suffix", 1400, 700, dark = dark) {
+                    UiScale(scale) { RunDialog("make", "/tmp", interrupts = false, onRun = { _, _ -> }, onCancel = {}, ask = { app.katty.core.AiAnswer.Command("make") }) }
+                }
                 val warned = render("run-dialog-warning-$theme-$suffix", 1400, 700, dark = dark) {
                     UiScale(scale) { RunDialog("./gradlew :app:run", "/tmp", interrupts = true, onRun = { _, _ -> }, onCancel = {}) }
                 }
                 assertTrue(warned.count(err, tolerance = 40) > plain.count(err, tolerance = 40) + 50, "The warning is red ($theme, $suffix)")
             }
         }
+    }
+
+    // Run in background runs the command minimized, as ⌘↩ does, and Run over the panes.
+    @Test
+    fun oneButtonOfTheQuestionRunsTheCommandInTheBackground() = runComposeUiTest {
+        val runs = mutableListOf<Pair<String, Boolean>>()
+        val cancels = mutableListOf<Unit>()
+        setContent {
+            KattyTheme(false) {
+                RunDialog("make", "/tmp", interrupts = false, onRun = { command, minimized -> runs += command to minimized }, onCancel = { cancels += Unit },
+                    ask = { app.katty.core.AiAnswer.Command("make") })
+            }
+        }
+
+        onNodeWithText("Run in background").performClick()
+        onNodeWithText("Run").performClick()
+        onNodeWithText("Cancel").performClick()
+        assertEquals(listOf("make" to true, "make" to false), runs)
+        assertEquals(1, cancels.size)
     }
 
     // The indicator of the header: a run that runs, one that is shown, one that could not start.

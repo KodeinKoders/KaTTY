@@ -1,5 +1,6 @@
 package app.katty.screens
 
+import app.katty.ui.ShortcutTooltip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,10 +45,12 @@ fun Welcome(onAddProject: () -> Unit, modifier: Modifier = Modifier, onOpenRecen
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 AddProjectMenuHost(onAddProject, onOpenRecent) {
-                    DefaultButton(onClick = onAddProject) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(KattyIcons.FolderPlus, androidx.compose.ui.graphics.Color.White, size = 16.dp)
-                            Text("Add project folder…")
+                    ShortcutTooltip(AppShortcut.ADD_PROJECT.title, AppShortcut.ADD_PROJECT.label) {
+                        DefaultButton(onClick = onAddProject) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(KattyIcons.FolderPlus, androidx.compose.ui.graphics.Color.White, size = 16.dp)
+                                Text("Add project folder…")
+                            }
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 package app.katty
 
+import app.katty.ui.ShortcutTooltip
 import app.katty.core.UpdateState
 import app.katty.screens.TitleBarUpdate
 import app.katty.update.UpdateControls
@@ -1013,7 +1014,9 @@ internal fun KattyState.lookingAt(id: TerminalId, windowFocused: Boolean): Boole
 private fun EmptyProject(modifier: Modifier, onNewWorkspace: () -> Unit) {
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("This project has no workspace.", color = Katty.colors.muted)
-        DefaultButton(onClick = onNewWorkspace) { Text("New workspace") }
+        ShortcutTooltip("New workspace", AppShortcut.NEW_WORKSPACE.label) {
+            DefaultButton(onClick = onNewWorkspace) { Text("New workspace") }
+        }
     }
 }
 

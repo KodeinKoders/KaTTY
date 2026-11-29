@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package app.katty.screens
 
+import app.katty.ui.ShortcutTooltip
 import app.katty.AppShortcut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,7 +30,9 @@ import app.katty.ui.KattyIcons
 import app.katty.ui.OneLine
 import app.katty.ui.EnvironmentPill
 import app.katty.core.environmentBadge
+import app.katty.ui.tooltipText
 import org.jetbrains.jewel.ui.component.Text
+import org.jetbrains.jewel.ui.component.Tooltip
 import org.jetbrains.jewel.window.TitleBarScope
 
 /**
@@ -70,9 +75,11 @@ fun TitleBarScope.TitleBarContent(
             }
         }
     }
-    // What the window shows: the terminals, or the board of the agents.
+    // What the window shows: the terminals, or the board of the agents. One shortcut goes from one to the other, so one tooltip over both says it.
     Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        Choice(listOf(ChoiceOption(MainView.TERMINALS, "Terminals"), ChoiceOption(MainView.BOARD, "Board")), view, onView)
+        Tooltip(tooltip = { Text(tooltipText(AppShortcut.BOARD.title, AppShortcut.BOARD.label)) }) {
+            Choice(listOf(ChoiceOption(MainView.TERMINALS, "Terminals"), ChoiceOption(MainView.BOARD, "Board")), view, onView)
+        }
     }
     Row(Modifier.align(Alignment.End).padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (presenting) ModeButton("Presenting", AppShortcut.PRESENTATION.label, "Stop presentation mode", onStopPresenting)
@@ -89,6 +96,11 @@ class TitleBarUpdate(val label: String, val description: String, val onClick: ()
 /** Says that the window is in a mode ([label]: presentation, teach), with its [shortcut]: a click stops it, which is its [description]. */
 @Composable
 private fun ModeButton(label: String, shortcut: String, description: String, onClick: () -> Unit) {
+    ShortcutTooltip(description, shortcut) { ModeButtonBody(label, shortcut, description, onClick) }
+}
+
+@Composable
+private fun ModeButtonBody(label: String, shortcut: String, description: String, onClick: () -> Unit) {
     val colors = Katty.colors
     Row(
         Modifier.heightIn(min = 28.dp).clip(RoundedCornerShape(6.dp)).background(colors.accent)

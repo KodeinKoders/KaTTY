@@ -1,5 +1,6 @@
 package app.katty.screens
 
+import app.katty.ui.ShortcutTooltip
 import app.katty.AppShortcut
 import app.katty.ui.uiScaleFactor
 import androidx.compose.foundation.background
@@ -86,6 +87,11 @@ internal fun highlighted(label: String, indices: List<Int>, accent: Color): Anno
 /** The field that opens the palette, in the title bar: its text says what it does, and the shortcut is next to it. */
 @Composable
 fun PaletteButton(compact: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ShortcutTooltip(AppShortcut.PALETTE.title, AppShortcut.PALETTE.label) { PaletteField(compact, onClick, modifier) }
+}
+
+@Composable
+private fun PaletteField(compact: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val colors = Katty.colors
     Row(
         modifier.width((if (compact) 140.dp else 280.dp) * uiScaleFactor()).heightIn(min = 28.dp).clip(RoundedCornerShape(6.dp)).background(colors.panel).border(1.dp, colors.line, RoundedCornerShape(6.dp))

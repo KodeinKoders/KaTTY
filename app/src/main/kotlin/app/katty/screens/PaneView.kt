@@ -1,5 +1,6 @@
 package app.katty.screens
 
+import app.katty.ui.ShortcutTooltip
 import androidx.compose.foundation.layout.PaddingValues
 import app.katty.ui.uiScaleFactor
 import app.katty.AppShortcut
@@ -334,13 +335,17 @@ internal fun EndedStrip(exitCode: Int, onReopen: () -> Unit, onClose: () -> Unit
     ) {
         Icon(KattyIcons.Prompt, colors.muted, size = 14.dp)
         Text("Shell exited with code $exitCode", Modifier.weight(1f), color = colors.text)
-        OutlinedButton(onClick = onReopen) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(KattyIcons.Restart, colors.text, size = 14.dp)
-                Text("Reopen shell")
+        ShortcutTooltip("Reopen a shell in this terminal", AppShortcut.RESTART_TERMINAL.label) {
+            OutlinedButton(onClick = onReopen) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(KattyIcons.Restart, colors.text, size = 14.dp)
+                    Text("Reopen shell")
+                }
             }
         }
-        OutlinedButton(onClick = onClose) { Text("Close") }
+        ShortcutTooltip("Close the terminal", AppShortcut.CLOSE_TERMINAL.label) {
+            OutlinedButton(onClick = onClose) { Text("Close") }
+        }
     }
 }
 

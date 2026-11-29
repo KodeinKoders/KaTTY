@@ -1,5 +1,6 @@
 package app.katty.screens
 
+import app.katty.ui.ShortcutTooltip
 import app.katty.core.sharedGit
 import app.katty.core.TerminalId
 import app.katty.core.GitInfo
@@ -224,17 +225,19 @@ fun Sidebar(
                                 onMenu = { environments?.onMenu?.invoke() },
                             )
                         }
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 30.dp).padding(start = 22.dp).clip(RoundedCornerShape(5.dp)).hoverHighlight()
-                                .clickable(role = Role.Button) {
-                                    onRenamingWorkspace(store.addWorkspace(project.id))
-                                }
-                                .padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(KattyIcons.Plus, colors.muted, size = 14.dp)
-                            Text("New workspace", color = colors.muted)
+                        ShortcutTooltip("New workspace", AppShortcut.NEW_WORKSPACE.label) {
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 30.dp).padding(start = 22.dp).clip(RoundedCornerShape(5.dp)).hoverHighlight()
+                                    .clickable(role = Role.Button) {
+                                        onRenamingWorkspace(store.addWorkspace(project.id))
+                                    }
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(KattyIcons.Plus, colors.muted, size = 14.dp)
+                                Text("New workspace", color = colors.muted)
+                            }
                         }
                         Spacer(Modifier.height(6.dp))
                     }

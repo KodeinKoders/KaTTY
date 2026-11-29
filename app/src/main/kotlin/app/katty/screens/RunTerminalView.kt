@@ -293,8 +293,8 @@ internal fun RunOverlay(
 
 /**
  * Asks what the run terminal of a workspace runs: the field starts with the command that was run last, selected, and Command + Backspace clears it.
- * Where it runs is under it. Enter runs it over the panes, Command + Enter runs it minimized into the header of the workspace, Escape cancels; when a
- * command runs in the workspace, it says in red that it will be stopped.
+ * Where it runs is under it. Enter (Run) runs it over the panes, Command + Enter (Run in background) runs it minimized into the header of the
+ * workspace, Escape (Cancel) cancels: each button's tooltip says its keys, as Ask AI's says ⌘R. When a command runs in the workspace, it says in red that it will be stopped.
  *
  * While the field is empty, the AI can be asked for the command ([ask], with its button or [askTick]): its answer is put in the field, to be read
  * before it is run, and why it failed is said in red under it. Closing the question drops an answer that has not come yet.
@@ -395,10 +395,17 @@ internal fun RunDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // A key of this question only, which the user does not bind: written as the window writes its keys.
-                OneLine("${KeyBinding(java.awt.event.KeyEvent.VK_ENTER).label} runs it minimized", Modifier.weight(1f), color = colors.muted, fontSize = 12.sp)
-                OutlinedButton(onClick = onCancel) { Text("Cancel") }
-                DefaultButton(onClick = { run(false) }, enabled = state.text.isNotBlank()) { Text("Run") }
+                // Their keys are in their tooltips. They are keys of this question only, which the user does not bind: written as the window writes
+                // its keys, Escape as a word (its symbol is not known to most).
+                Tooltip(tooltip = { Text(tooltipText("Close without running", "Esc")) }) {
+                    OutlinedButton(onClick = onCancel) { Text("Cancel") }
+                }
+                Tooltip(tooltip = { Text(tooltipText("Run it minimized in the header of the workspace", KeyBinding(java.awt.event.KeyEvent.VK_ENTER).label)) }) {
+                    OutlinedButton(onClick = { run(true) }, enabled = state.text.isNotBlank()) { Text("Run in background") }
+                }
+                Tooltip(tooltip = { Text(tooltipText("Run it over the panes", KeyBinding(java.awt.event.KeyEvent.VK_ENTER, meta = false).label)) }) {
+                    DefaultButton(onClick = { run(false) }, enabled = state.text.isNotBlank()) { Text("Run") }
+                }
             }
         }
     }

@@ -1,5 +1,7 @@
 package app.katty.screens
 
+import app.katty.ui.ShortcutTooltip
+import app.katty.AppShortcut
 import app.katty.core.sharedGit
 import app.katty.core.TerminalId
 import app.katty.core.GitInfo
@@ -134,7 +136,9 @@ fun Rail(
                     }
                 }
             }
-            AddProjectMenuHost(onAddProject, onOpenRecent) { AddTile(onAddProject) }
+            AddProjectMenuHost(onAddProject, onOpenRecent) {
+                ShortcutTooltip("Add project", AppShortcut.ADD_PROJECT.label) { AddTile(onAddProject) }
+            }
         }
         usage()
     }
@@ -235,18 +239,20 @@ private fun Flyout(project: Project, state: KattyState, store: KattyStore, state
                     for (s in states.strip(workspace)) StateGlyph(s, size = GlyphSize.SMALL)
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 30.dp).clip(RoundedCornerShape(5.dp)).hoverHighlight()
-                    .clickable(role = Role.Button) {
-                        store.addWorkspace(project.id)
-                        onDismiss()
-                    }
-                    .padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(KattyIcons.Plus, colors.muted, size = 14.dp)
-                Text("New workspace", color = colors.muted)
+            ShortcutTooltip("New workspace", AppShortcut.NEW_WORKSPACE.label) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 30.dp).clip(RoundedCornerShape(5.dp)).hoverHighlight()
+                        .clickable(role = Role.Button) {
+                            store.addWorkspace(project.id)
+                            onDismiss()
+                        }
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(KattyIcons.Plus, colors.muted, size = 14.dp)
+                    Text("New workspace", color = colors.muted)
+                }
             }
             Spacer(Modifier.height(2.dp))
         }

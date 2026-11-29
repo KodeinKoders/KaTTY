@@ -1,5 +1,6 @@
 package app.katty.screens
 
+import app.katty.ui.ShortcutTooltip
 import app.katty.ui.uiScaleFactor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -216,12 +217,14 @@ fun AttentionPopover(
                     }
                 }
             }
-            Row(
-                Modifier.padding(top = 6.dp).fillMaxWidth().background(colors.side).clickable(role = Role.Button, onClick = onJumpToNext).padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(JUMP_LABEL, Modifier.weight(1f), color = colors.muted, fontSize = 12.sp)
-                AppShortcut.JUMP_TO_WAITING.label.takeIf { it.isNotEmpty() }?.let { Shortcut(shortcutKeys(it)) }
+            ShortcutTooltip(AppShortcut.JUMP_TO_WAITING.title, AppShortcut.JUMP_TO_WAITING.label) {
+                Row(
+                    Modifier.padding(top = 6.dp).fillMaxWidth().background(colors.side).clickable(role = Role.Button, onClick = onJumpToNext).padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(JUMP_LABEL, Modifier.weight(1f), color = colors.muted, fontSize = 12.sp)
+                    AppShortcut.JUMP_TO_WAITING.label.takeIf { it.isNotEmpty() }?.let { Shortcut(shortcutKeys(it)) }
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ package app.katty.ui
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
@@ -62,6 +63,12 @@ fun KattyIconButton(
     }
 }
 
+/** Shows over [content], on hover, what it does and the keys that do the same ([tooltipText]), as an icon button does. */
+@Composable
+fun ShortcutTooltip(description: String, shortcut: String?, content: @Composable () -> Unit) {
+    Tooltip(tooltip = { Text(tooltipText(description, shortcut)) }) { content() }
+}
+
 /** What a tooltip says of a button: what it does, and the keys that do the same in parentheses, as macOS writes them. */
 internal fun tooltipText(description: String, shortcut: String?): String =
     if (shortcut.isNullOrEmpty()) description else "$description ($shortcut)"
@@ -70,20 +77,22 @@ private const val DISABLED_ICON_ALPHA = 0.4f
 
 /**
  * A small button with a word on it, outlined: unlike Jewel's, whose height is fixed, it grows with its text, so that it is not cut when the text of
- * the application is bigger. [description] is what a screen reader says (the word alone may not say what it does).
+ * the application is bigger. [description] is what a screen reader says (the word alone may not say what it does). Disabled, the whole button is
+ * dimmed, its border too, as an icon button is: the word alone in another grey did not say it.
  */
 @Composable
 fun KattyTextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, description: String = label, enabled: Boolean = true) {
     val colors = Katty.colors
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(5.dp)
     androidx.compose.foundation.layout.Box(
-        modifier.heightIn(min = 26.dp).clip(shape).border(1.dp, colors.line, shape)
+        modifier.alpha(if (enabled) 1f else DISABLED_ICON_ALPHA)
+            .heightIn(min = 26.dp).clip(shape).border(1.dp, colors.line, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
             .padding(horizontal = 10.dp, vertical = 3.dp),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        Text(label, color = if (enabled) colors.text else colors.muted, fontSize = 12.sp, maxLines = 1)
+        Text(label, color = colors.text, fontSize = 12.sp, maxLines = 1)
     }
 }
 
