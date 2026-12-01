@@ -1,8 +1,11 @@
 name: release
 
-# A disk image signed with the Developer ID of Kodein and notarized, with the application in it notarized too (`./gradlew :app:notarize`).
-# A tag v* publishes it as a GitHub release, with latest.json, which the application reads to update itself (the tag must be v and the version of
-# the build); a run started by hand only keeps them as an artifact of the run.
+# A disk image signed with the Developer ID of Kodein and notarized, with the application in it notarized too (`./gradlew :app:notarize`), and an
+# installer of Windows for each processor (`./gradlew :app:packageMsi`, not signed yet).
+# A tag v* publishes them as a GitHub release, with latest.json, which the application reads to update itself on macOS (the tag must be v and the
+# version of the build); a run started by hand only keeps them as artifacts of the run.
+# Each system builds its own (jpackage only packages for the system and the processor that run it), and the last job publishes them together, so
+# that a release has every one of them or does not happen.
 # The secrets are the organization's: the certificate of the Developer ID as a base64 .p12 and its password, and an App Store Connect API key
 # (the content of its .p8 file, its key ID and its issuer ID), which belongs to the team and not to a person.
 on:
@@ -11,13 +14,14 @@ on:
       - 'v*'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
 
-  release:
+  macos:
     runs-on: macOS-latest
     timeout-minutes: 180
-    permissions:
-      contents: write
     steps:
       # The runner context is not known in the env of a job: the files of the run are named by a step.
       - name: Name the files of the run
@@ -107,23 +111,143 @@ jobs:
           cat "$RUNNER_TEMP/latest.json"
           echo "MANIFEST=$RUNNER_TEMP/latest.json" >> "$GITHUB_ENV"
         shell: bash
+      # In a folder of their own, so that the artifact has them at its root, as the release will.
       - name: Keep the disk image
+        run: |
+          mkdir -p app/build/release
+          cp "$DMG" "$MANIFEST" app/build/release/
+        shell: bash
+      - name: Upload the disk image
         uses: actions/upload-artifact@v7
         with:
           name: KaTTY-dmg
-          path: |
-            ${{ env.DMG }}
-            ${{ env.MANIFEST }}
+          path: app/build/release/*
           if-no-files-found: error
-      - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "$DMG" "$MANIFEST" --title "KaTTY $GITHUB_REF_NAME" --generate-notes
-        shell: bash
       - name: Remove the keychain and the key
         if: always()
         run: |
           security delete-keychain "$KEYCHAIN" || true
           rm -f "$API_KEY"
+        shell: bash
+
+  # On both processors that KaTTY is built for, each on a machine of its own, as in the check workflow: libghostty-vt is built for the processor
+  # that builds, and the installer has the runtime of the machine.
+  windows:
+    strategy:
+      matrix:
+        include:
+          - runner: windows-latest
+            arch: x64
+          - runner: windows-11-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+          # The version is 1.0 and the number of commits before this one: a shallow clone would only count what it fetched, and an installer only
+          # replaces one of a lower version.
+          fetch-depth: 0
+      # The JDK that runs Gradle: Temurin has none for Windows on ARM64, Zulu has (the build itself runs on the JetBrains Runtime of its toolchain).
+      - name: Set up JDK Zulu 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: 25
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Package
+        run: ./gradlew --stacktrace :app:packageMsi
+        shell: bash
+      # A Gradle that runs on an x64 JDK of the ARM64 machine (emulated) would build all of it for x64: the runtime that the installer has (jlink's,
+      # from the JDK that also gives jpackage's launcher) and libghostty-vt must be for the processor that the installer is named after. packageMsi
+      # packages that runtime and the jars, not the folder of createDistributable. The processor is the Machine field of their PE header.
+      - name: Check the processor of the application
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          machine() {
+            local offset
+            offset="$(od -An -tu4 -j60 -N4 "$1" | tr -d ' ')"
+            case "$(od -An -tx2 -j$((offset + 4)) -N2 "$1" | tr -d ' ')" in
+              8664) echo x64 ;;
+              aa64) echo arm64 ;;
+              *) echo unknown ;;
+            esac
+          }
+          files=(app/build/compose/tmp/main/runtime/bin/server/jvm.dll ghostty-vt/build/generated/native/app/katty/ghostty/native/windows-*/libghostty-vt.dll)
+          for file in "${files[@]}"; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::$file is missing: the build does not put it where it did"
+              exit 1
+            fi
+            found="$(machine "$file")"
+            echo "$file: $found"
+            if [[ "$found" != "$ARCH" ]]; then
+              echo "::error::$file is for $found, not $ARCH"
+              exit 1
+            fi
+          done
+        shell: bash
+      # Both machines make KaTTY-<version>.msi: the name says the processor, in a folder of their own so that the artifact has them at its root.
+      - name: Keep the installer
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          msis=(app/build/compose/binaries/main/msi/KaTTY-*.msi)
+          if [[ ${#msis[@]} -ne 1 || ! -f "${msis[0]}" ]]; then
+            echo "::error::One installer was expected, found: ${msis[*]}"
+            exit 1
+          fi
+          name="$(basename "${msis[0]}" .msi)"
+          mkdir -p app/build/release
+          cp "${msis[0]}" "app/build/release/$name-$ARCH.msi"
+          ls -l app/build/release
+        shell: bash
+      - name: Upload the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: KaTTY-msi-${{ matrix.arch }}
+          path: app/build/release/*
+          if-no-files-found: error
+
+  # Once every system has built its own: the files of one version, published together when the run is for a tag.
+  publish:
+    needs: [ macos, windows ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download what was built
+        uses: actions/download-artifact@v8
+        with:
+          pattern: KaTTY-*
+          path: release
+          merge-multiple: true
+      # The manifest has the version that the macOS job checked against the tag: every file must be of it, and nothing else may be published.
+      - name: Check the files of the release
+        run: |
+          cd release
+          ls -l
+          version="$(jq -r .version latest.json)"
+          expected=("KaTTY-$version.dmg" "KaTTY-$version-x64.msi" "KaTTY-$version-arm64.msi" latest.json)
+          for file in "${expected[@]}"; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::$file is missing: the systems did not build the same version"
+              exit 1
+            fi
+          done
+          files=(*)
+          if [[ ${#files[@]} -ne ${#expected[@]} ]]; then
+            echo "::error::The release would have other files than ${expected[*]}"
+            exit 1
+          fi
+        shell: bash
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --title "KaTTY $GITHUB_REF_NAME" --generate-notes
         shell: bash
