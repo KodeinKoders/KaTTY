@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -40,6 +41,9 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import app.katty.core.Agent
+import app.katty.core.AgentUsage
+import app.katty.core.EnvironmentBadge
+import app.katty.core.UsageWindow
 import app.katty.core.OPEN_SESSIONS_KEY
 import app.katty.core.OpenSessions
 import app.katty.core.UsageSpend
@@ -48,6 +52,9 @@ import app.katty.core.resetsIn
 import app.katty.ui.AgentTile
 import app.katty.ui.ButtonSize
 import app.katty.ui.CheckSetting
+import app.katty.ui.EnvironmentPill
+import app.katty.ui.LocalEnvironmentColors
+import app.katty.ui.environmentColor
 import app.katty.ui.Katty
 import app.katty.ui.Icon
 import app.katty.ui.KattyIconButton
@@ -81,81 +88,136 @@ private fun UsageReading.summary(now: Instant): String = (
     ).joinToString("; ")
 
 /**
+ * What is drawn for an account: its limits and what it spent, without the ones that the user hid.
+ *
+ * @param environments The environments that lead to it, `null` for the usage of an agent with one account, which is not told apart.
+ * @param reported Whether the agent said anything: told apart from the user hiding all of it.
+ */
+private class AccountRows(val environments: List<String?>?, val reading: UsageReading, val windows: List<UsageWindow>, val spend: List<UsageSpend>, val reported: Boolean) {
+    val isEmpty: Boolean get() = windows.isEmpty() && spend.isEmpty()
+}
+
+/** Standard is what an environment that is none is called, as the badges say it. */
+private fun String?.environmentLabel(): String = this ?: EnvironmentBadge.STANDARD
+
+/** The names of the environments that lead to an account, as the badges of the environments are drawn. */
+@Composable
+private fun AccountBadges(environments: List<String?>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        for (name in environments) EnvironmentPill(EnvironmentBadge(name.environmentLabel()))
+    }
+}
+
+/** What the rail draws for an account that is told apart from the others: its most used limit, in the color of its first environment. */
+@Composable
+private fun AccountPercent(rows: AccountRows) {
+    val colors = Katty.colors
+    val chosen = LocalEnvironmentColors.current
+    val name = rows.environments.orEmpty().firstOrNull { it != null }
+    val color = if (name == null) colors.muted else environmentColor(name, colors, chosen)
+    val text = rows.windows.maxByOrNull { it.percentUsed }?.let { "${it.percentUsed}%" } ?: rows.spend.firstOrNull()?.let { formatApproxUsd(it.usd) } ?: "–"
+    Text(text, color = color, fontSize = 10.sp, maxLines = 1, textDecoration = TextDecoration.Underline)
+}
+
+/**
  * The usage of the agents that the user chose to see: what each says it has used, from the agent's own command. An agent that is chosen
- * and has no meter (it has no command that says it, or it did not answer) is listed without one.
+ * and has no meter (it has no command that says it, or it did not answer) is listed without one. An agent that has more than one account (the
+ * environments in use lead to several) has what each says, with the names of the environments that lead to it.
  *
  * @param agents The agents to show, in order.
  * @param readings What was read.
- * @param hidden The limits that are not shown, made by [usageKey].
+ * @param hidden The limits that are not shown, made by [usageKey]: for every account of the agent.
+ * @param noEnvironment Whether the filter of the environments hides all of them: nothing is read, and it is said instead of a meter.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun UsageList(
     agents: List<Agent>,
-    readings: Map<Agent, UsageReading>,
+    readings: Map<Agent, AgentUsage>,
     now: Instant,
     variant: UsageVariant,
     modifier: Modifier = Modifier,
     hidden: Set<String> = emptySet(),
+    noEnvironment: Boolean = false,
 ) {
     val colors = Katty.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (variant == UsageVariant.FULL) 10.dp else 6.dp)) {
         for (agent in agents) {
-            val reading = readings[agent]
-            val reported = reading?.windows.orEmpty()
-            val windows = reported.filter { usageKey(agent, it.label) !in hidden }
-            // What it spent in a period, for an agent that has no allowance: each period can be hidden like a limit.
-            val reportedSpend = reading?.spend.orEmpty()
-            val spend = reportedSpend.filter { usageKey(agent, it.label) !in hidden }
-            // What it says when there is nothing to draw: the agent said nothing, or the user chose to see none of what it said.
-            val none = if (reported.isEmpty() && reportedSpend.isEmpty()) "No meter" else "No limit shown"
-            val description = reading?.copy(windows = windows, spend = spend)?.takeIf { windows.isNotEmpty() || spend.isNotEmpty() }?.summary(now)
-                ?: if (reading == null) "${agent.displayName}: usage not available" else "${agent.displayName}: $none"
+            val usage = readings[agent]
+            // The accounts that were read. Their names are told when the agent has several, even if only one of them could be read.
+            val told = usage?.severalAccounts == true
+            val rows = usage?.readings.orEmpty().map { account ->
+                val reading = account.reading!!
+                AccountRows(
+                    environments = if (told) account.environments else null,
+                    reading = reading,
+                    windows = reading.windows.filter { usageKey(agent, it.label) !in hidden },
+                    // What it spent in a period, for an agent that has no allowance: each period can be hidden like a limit.
+                    spend = reading.spend.filter { usageKey(agent, it.label) !in hidden },
+                    reported = reading.windows.isNotEmpty() || reading.spend.isNotEmpty(),
+                )
+            }
+            val nothing = rows.all { it.isEmpty }
+            // What it says when there is nothing to draw: the filter hides every environment, the agent said nothing, or the user chose to see none of what it said.
+            val none = when {
+                noEnvironment -> "No environment is shown"
+                rows.none { it.reported } -> "No meter"
+                else -> "No limit shown"
+            }
+            val description = rows.filter { !it.isEmpty }.takeIf { it.isNotEmpty() && !noEnvironment }?.joinToString(". ") { row ->
+                row.environments?.let { names -> names.joinToString(", ") { it.environmentLabel() } + ": " }.orEmpty() + row.reading.copy(windows = row.windows, spend = row.spend).summary(now)
+            } ?: if (usage == null || noEnvironment) "${agent.displayName}: ${if (noEnvironment) none else "usage not available"}" else "${agent.displayName}: $none"
             when (variant) {
                 UsageVariant.FULL -> Column(Modifier.semantics { contentDescription = "${agent.displayName} usage" }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AgentTile(agent.glyph(), size = TileSize.LIST)
                         Text(agent.displayName, Modifier.weight(1f), color = colors.text)
-                        if (windows.isEmpty() && spend.isEmpty()) Text(none, color = colors.muted, fontSize = 12.sp)
+                        if (nothing) Text(none, color = colors.muted, fontSize = 12.sp)
                     }
-                    // Every allowance has its bar: a session and a week are both what the user runs out of.
-                    for (window in windows) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(window.label, Modifier.weight(1f), color = colors.muted, fontSize = 12.sp, maxLines = 1)
-                            Text(
-                                "${window.percentUsed}% used",
-                                color = if (window.percentUsed >= USAGE_WARNING_PERCENT) colors.input else colors.muted,
-                                fontSize = 12.sp,
-                            )
+                    for (row in rows) {
+                        row.environments?.let { AccountBadges(it) }
+                        // Every allowance has its bar: a session and a week are both what the user runs out of.
+                        for (window in row.windows) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(window.label, Modifier.weight(1f), color = colors.muted, fontSize = 12.sp, maxLines = 1)
+                                Text(
+                                    "${window.percentUsed}% used",
+                                    color = if (window.percentUsed >= USAGE_WARNING_PERCENT) colors.input else colors.muted,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            UsageBar(window.percentUsed, Modifier.fillMaxWidth())
+                            resetsIn(now, window.resetsAt)?.let { Text("Resets in $it", color = colors.muted, fontSize = 11.sp) }
                         }
-                        UsageBar(window.percentUsed, Modifier.fillMaxWidth())
-                        resetsIn(now, window.resetsAt)?.let { Text("Resets in $it", color = colors.muted, fontSize = 11.sp) }
-                    }
-                    for (line in spend) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(line.label, Modifier.weight(1f), color = colors.muted, fontSize = 12.sp, maxLines = 1)
-                            Text(formatApproxUsd(line.usd), color = colors.text, fontSize = 12.sp, maxLines = 1)
+                        for (line in row.spend) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(line.label, Modifier.weight(1f), color = colors.muted, fontSize = 12.sp, maxLines = 1)
+                                Text(formatApproxUsd(line.usd), color = colors.text, fontSize = 12.sp, maxLines = 1)
+                            }
                         }
                     }
                 }
                 UsageVariant.COMPACT -> Tooltip(tooltip = { Text(description) }) {
                     Row(Modifier.semantics { contentDescription = description }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AgentTile(agent.glyph(), size = TileSize.HEADER)
-                        if (windows.isEmpty() && spend.isEmpty()) {
+                        if (nothing) {
                             Text(none, Modifier.weight(1f), color = colors.muted, fontSize = 11.sp)
                         } else {
-                            // A thin bar with its percent for each allowance, one under the other.
+                            // A thin bar with its percent for each allowance, one under the other, and a line of names above those of an account that is told apart.
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                for (window in windows) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        UsageBar(window.percentUsed, Modifier.weight(1f), height = 3.dp)
-                                        Text("${window.percentUsed}%", color = colors.text, fontSize = 11.sp)
+                                for (row in rows) {
+                                    row.environments?.let { AccountBadges(it) }
+                                    for (window in row.windows) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            UsageBar(window.percentUsed, Modifier.weight(1f), height = 3.dp)
+                                            Text("${window.percentUsed}%", color = colors.text, fontSize = 11.sp)
+                                        }
                                     }
-                                }
-                                for (line in spend) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(line.label, Modifier.weight(1f), color = colors.muted, fontSize = 11.sp, maxLines = 1)
-                                        Text(formatApproxUsd(line.usd), color = colors.text, fontSize = 11.sp, maxLines = 1)
+                                    for (line in row.spend) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(line.label, Modifier.weight(1f), color = colors.muted, fontSize = 11.sp, maxLines = 1)
+                                            Text(formatApproxUsd(line.usd), color = colors.text, fontSize = 11.sp, maxLines = 1)
+                                        }
                                     }
                                 }
                             }
@@ -165,10 +227,17 @@ fun UsageList(
                 UsageVariant.RAIL -> Tooltip(tooltip = { Text(description) }) {
                     Column(Modifier.semantics { contentDescription = description }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         AgentTile(agent.glyph(), size = TileSize.RAIL)
-                        if (windows.isEmpty() && spend.isEmpty()) Text("–", color = colors.muted, fontSize = 10.sp)
-                        for (window in windows) Text("${window.percentUsed}%", color = colors.muted, fontSize = 10.sp)
-                        // The rail is narrow: of what it spent, the first period that is shown (today's, unless the user hid it).
-                        spend.firstOrNull()?.let { Text(formatApproxUsd(it.usd), color = colors.muted, fontSize = 10.sp, maxLines = 1) }
+                        if (nothing) Text("–", color = colors.muted, fontSize = 10.sp)
+                        // The rail is narrow: an account that is told apart is one percent, in the color of its environment.
+                        for (row in rows) {
+                            if (row.environments != null) {
+                                if (!row.isEmpty) AccountPercent(row)
+                            } else {
+                                for (window in row.windows) Text("${window.percentUsed}%", color = colors.muted, fontSize = 10.sp)
+                                // Of what it spent, the first period that is shown (today's, unless the user hid it).
+                                row.spend.firstOrNull()?.let { Text(formatApproxUsd(it.usd), color = colors.muted, fontSize = 10.sp, maxLines = 1) }
+                            }
+                        }
                     }
                 }
             }
@@ -211,7 +280,7 @@ private object AboveEnd : PopupPositionProvider {
  * The popover that chooses what the usage shows: compact mode, and the agents, which are the ones that are installed.
  *
  * @param detected The agents that are on the machine: the ones that can be chosen.
- * @param readings What the agents reported: under each agent that is chosen, the limits that it reported can be chosen too.
+ * @param readings What the agents reported: under each agent that is chosen, the limits that it reported (by any of its accounts) can be chosen too.
  * @param hidden The limits that are not shown, made by [usageKey]; [onHidden] is told which one is hidden (`true`) or shown again.
  */
 @Composable
@@ -222,7 +291,7 @@ fun UsageChooser(
     shown: Set<String>,
     onShown: (Agent, Boolean) -> Unit,
     onDismiss: () -> Unit,
-    readings: Map<Agent, UsageReading> = emptyMap(),
+    readings: Map<Agent, AgentUsage> = emptyMap(),
     hidden: Set<String> = emptySet(),
     onHidden: (Agent, String, Boolean) -> Unit = { _, _, _ -> },
     openSessionsShown: Boolean = true,
@@ -243,7 +312,8 @@ fun UsageChooser(
                 CheckSetting(agent.displayName, agent.id in shown, { onShown(agent, it) }, Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                 // The limits that it reported, each of which can be left out: a limit for one model is told by the agent in its label.
                 if (agent.id in shown) {
-                    val labels = readings[agent]?.let { reading -> reading.windows.map { it.label } + reading.spend.map { it.label } }.orEmpty()
+                    // Those of every account: a limit that is hidden is hidden for all of them.
+                    val labels = readings[agent]?.readings.orEmpty().flatMap { account -> account.reading!!.let { reading -> reading.windows.map { it.label } + reading.spend.map { it.label } } }.distinct()
                     for (label in labels) {
                         CheckSetting(
                             label, usageKey(agent, label) !in hidden, { onHidden(agent, label, !it) },
@@ -264,7 +334,7 @@ fun UsageChooser(
 @Composable
 fun UsageSection(
     detected: List<Agent>,
-    readings: Map<Agent, UsageReading>,
+    readings: Map<Agent, AgentUsage>,
     shown: Set<String>,
     compact: Boolean,
     now: Instant,
@@ -277,6 +347,7 @@ fun UsageSection(
     onRefresh: () -> Unit = {},
     openSessions: OpenSessions? = null,
     onOpenSessions: (Boolean) -> Unit = {},
+    noEnvironment: Boolean = false,
 ) {
     val colors = Katty.colors
     var choosing by remember { mutableStateOf(false) }
@@ -294,7 +365,7 @@ fun UsageSection(
             Text("No agents selected.", color = colors.muted, fontSize = 11.sp)
         } else {
             OpenSessionsLine(openSessions, if (compact) UsageVariant.COMPACT else UsageVariant.FULL, hidden = hidden)
-            UsageList(agents, readings, now, if (compact) UsageVariant.COMPACT else UsageVariant.FULL, hidden = hidden)
+            UsageList(agents, readings, now, if (compact) UsageVariant.COMPACT else UsageVariant.FULL, hidden = hidden, noEnvironment = noEnvironment)
         }
     }
 }
@@ -303,7 +374,7 @@ fun UsageSection(
 @Composable
 fun UsageBarRow(
     detected: List<Agent>,
-    readings: Map<Agent, UsageReading>,
+    readings: Map<Agent, AgentUsage>,
     shown: Set<String>,
     compact: Boolean,
     now: Instant,
@@ -316,6 +387,7 @@ fun UsageBarRow(
     onRefresh: () -> Unit = {},
     openSessions: OpenSessions? = null,
     onOpenSessions: (Boolean) -> Unit = {},
+    noEnvironment: Boolean = false,
 ) {
     val colors = Katty.colors
     var choosing by remember { mutableStateOf(false) }
@@ -332,7 +404,7 @@ fun UsageBarRow(
             Text("No agents selected.", Modifier.weight(1f), color = colors.muted, fontSize = 11.sp)
         } else {
             OpenSessionsLine(openSessions, if (compact) UsageVariant.COMPACT else UsageVariant.FULL, Modifier.weight(1f), hidden)
-            for (agent in agents) UsageList(listOf(agent), readings, now, if (compact) UsageVariant.COMPACT else UsageVariant.FULL, Modifier.weight(1f), hidden)
+            for (agent in agents) UsageList(listOf(agent), readings, now, if (compact) UsageVariant.COMPACT else UsageVariant.FULL, Modifier.weight(1f), hidden, noEnvironment)
         }
         // The buttons are one under the other for the full items, which are tall, and side by side for the compact ones, which are not.
         val buttons: @Composable () -> Unit = {

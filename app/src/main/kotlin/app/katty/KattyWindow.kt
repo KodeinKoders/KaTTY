@@ -46,6 +46,7 @@ import app.katty.core.AgentStates
 import app.katty.core.AttentionItem
 import app.katty.core.KattyDirectories
 import app.katty.core.UsageService
+import app.katty.core.environmentsInUse
 import app.katty.core.usageSources
 import app.katty.core.Environments
 import app.katty.core.isActive
@@ -293,19 +294,18 @@ internal fun KattyWindowContent(
     val ides = installedIdes.keys.toList()
     val projectIdes = ides.filter { it.forProjects }
     val usageScope = rememberCoroutineScope()
-    // The usage of the account of the default environment, read again at each reading: the default may change, and its file be edited.
-    val sources = remember(detected) {
-        usageSources(detected, directories.usageDirectory) {
-            val settings = store.state.value.settings
-            Environments.resolve(settings.defaultEnvironment, settings.environmentDirectories).change
-        }
-    }
+    // The usage of the account of each environment that the workspaces shown use, resolved at each reading: an environment's file may be edited.
+    val sources = remember(detected) { usageSources(detected, directories.usageDirectory) }
     // Only the agents that KaTTY can read a usage from are offered by the usage panel.
     val detectedAgents = Agent.entries.filter { it in sources }
-    val usage = remember(sources) { UsageService(usageScope, sources) }
+    val usage = remember(sources) {
+        UsageService(usageScope, sources, resolve = { name -> Environments.resolve(name, store.state.value.settings.environmentDirectories) })
+    }
     DisposableEffect(usage) { onDispose { usage.stop() } }
     SideEffect { controller.refreshUsage = usage::refreshNow }
-    LaunchedEffect(usage, settings.usageShown) { usage.want(detectedAgents.filter { it.id in settings.usageShown }.toSet()) }
+    // The environments that the usage is read for: the ones of the workspaces that the filter shows, which is none when it hides them all.
+    val usageEnvironments = remember(state.projects, settings.environmentFilter) { state.environmentsInUse(settings.environmentFilter) }
+    LaunchedEffect(usage, settings.usageShown, usageEnvironments) { usage.want(detectedAgents.filter { it.id in settings.usageShown }.toSet(), usageEnvironments) }
     val readings by usage.readings.collectAsState()
     val refreshingUsage by usage.refreshing.collectAsState()
     val setShown: (Agent, Boolean) -> Unit = { agent, on ->
@@ -605,10 +605,10 @@ internal fun KattyWindowContent(
                 // In the panel only while it is shown and not in its own window.
                 val usageInPanel = settings.showUsage && !settings.usageInWindow
                 val usageSection: @Composable () -> Unit = {
-                    if (usageInPanel) UsageSection(detectedAgents, readings, settings.usageShown, settings.compactUsage, usageNow, setCompact, setShown, hidden = settings.usageHidden, onHidden = setHidden, refreshing = refreshingUsage, onRefresh = usage::refreshNow, openSessions = openSessions, onOpenSessions = setOpenSessions)
+                    if (usageInPanel) UsageSection(detectedAgents, readings, settings.usageShown, settings.compactUsage, usageNow, setCompact, setShown, hidden = settings.usageHidden, onHidden = setHidden, refreshing = refreshingUsage, onRefresh = usage::refreshNow, openSessions = openSessions, onOpenSessions = setOpenSessions, noEnvironment = usageEnvironments.isEmpty())
                 }
                 val usageBar: @Composable () -> Unit = {
-                    if (usageInPanel) UsageBarRow(detectedAgents, readings, settings.usageShown, settings.compactUsage, usageNow, setCompact, setShown, hidden = settings.usageHidden, onHidden = setHidden, refreshing = refreshingUsage, onRefresh = usage::refreshNow, openSessions = openSessions, onOpenSessions = setOpenSessions)
+                    if (usageInPanel) UsageBarRow(detectedAgents, readings, settings.usageShown, settings.compactUsage, usageNow, setCompact, setShown, hidden = settings.usageHidden, onHidden = setHidden, refreshing = refreshingUsage, onRefresh = usage::refreshNow, openSessions = openSessions, onOpenSessions = setOpenSessions, noEnvironment = usageEnvironments.isEmpty())
                 }
                 val reveal: (ProjectId) -> Unit = controller::revealProject
                 if (settings.view == MainView.BOARD) {
@@ -684,7 +684,7 @@ internal fun KattyWindowContent(
                                 usage = {
                                     if (usageInPanel) Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         OpenSessionsLine(openSessions, UsageVariant.RAIL, hidden = settings.usageHidden)
-                                        UsageList(detectedAgents.filter { it.id in settings.usageShown }, readings, usageNow, UsageVariant.RAIL, hidden = settings.usageHidden)
+                                        UsageList(detectedAgents.filter { it.id in settings.usageShown }, readings, usageNow, UsageVariant.RAIL, hidden = settings.usageHidden, noEnvironment = usageEnvironments.isEmpty())
                                     }
                                 },
                             )
@@ -725,11 +725,11 @@ internal fun KattyWindowContent(
                     val windowSize = LocalWindowInfo.current.containerSize
                     if (windowSize.width > windowSize.height) {
                         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            UsageBarRow(detectedAgents, readings, settings.usageShown, settings.compactUsage, usageNow, setCompact, setShown, hidden = settings.usageHidden, onHidden = setHidden, refreshing = refreshingUsage, onRefresh = usage::refreshNow, openSessions = openSessions, onOpenSessions = setOpenSessions)
+                            UsageBarRow(detectedAgents, readings, settings.usageShown, settings.compactUsage, usageNow, setCompact, setShown, hidden = settings.usageHidden, onHidden = setHidden, refreshing = refreshingUsage, onRefresh = usage::refreshNow, openSessions = openSessions, onOpenSessions = setOpenSessions, noEnvironment = usageEnvironments.isEmpty())
                         }
                     } else {
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            UsageSection(detectedAgents, readings, settings.usageShown, settings.compactUsage, usageNow, setCompact, setShown, hidden = settings.usageHidden, onHidden = setHidden, refreshing = refreshingUsage, onRefresh = usage::refreshNow, openSessions = openSessions, onOpenSessions = setOpenSessions)
+                            UsageSection(detectedAgents, readings, settings.usageShown, settings.compactUsage, usageNow, setCompact, setShown, hidden = settings.usageHidden, onHidden = setHidden, refreshing = refreshingUsage, onRefresh = usage::refreshNow, openSessions = openSessions, onOpenSessions = setOpenSessions, noEnvironment = usageEnvironments.isEmpty())
                         }
                     }
                 }

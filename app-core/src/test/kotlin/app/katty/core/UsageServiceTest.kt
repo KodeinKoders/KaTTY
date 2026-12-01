@@ -29,6 +29,8 @@ class UsageServiceTest {
 
     private fun reading(agent: Agent, percent: Int) = UsageReading(agent, listOf(UsageWindow("Session", percent, null)))
 
+    private fun AgentUsage.percent() = readings.single().reading!!.primary!!.percentUsed
+
     private fun await(what: String, condition: () -> Boolean) {
         val deadline = System.nanoTime() + 10_000_000_000
         while (!condition() && System.nanoTime() < deadline) Thread.sleep(10)
@@ -50,7 +52,7 @@ class UsageServiceTest {
         service.want(setOf(Agent.CLAUDE))
         await("claude is read") { service.readings.value[Agent.CLAUDE] != null }
 
-        assertEquals(82, service.readings.value.getValue(Agent.CLAUDE).primary!!.percentUsed)
+        assertEquals(82, service.readings.value.getValue(Agent.CLAUDE).percent())
         assertNull(service.readings.value[Agent.CODEX])
         assertEquals(listOf(Agent.CLAUDE), synchronized(read) { read.toList() })
         service.stop()
@@ -101,7 +103,7 @@ class UsageServiceTest {
 
         service.want(setOf(Agent.CLAUDE))
 
-        await("a later reading") { (service.readings.value[Agent.CLAUDE]?.primary?.percentUsed ?: 0) >= 3 }
+        await("a later reading") { (service.readings.value[Agent.CLAUDE]?.percent() ?: 0) >= 3 }
         service.stop()
     }
 
@@ -176,6 +178,124 @@ class UsageServiceTest {
         service.stop()
     }
 
+    private fun account(directory: String) = EnvironmentResolution.Resolved("env", EnvironmentChange(mapOf("CLAUDE_CONFIG_DIR" to directory), emptySet()), emptyList(), emptyList())
+
+    // Two environments with their own account, as they are chosen by Claude Code's folder of settings: Codex has the same one in all of them.
+    private val resolveAccounts: (String?) -> EnvironmentResolution = { name ->
+        when (name) {
+            null -> EnvironmentResolution.Standard
+            "ghost" -> EnvironmentResolution.Missing(name)
+            else -> account("/$name")
+        }
+    }
+
+    private fun serviceOfAccounts(interval: kotlin.time.Duration = 60_000.milliseconds, resolve: (String?) -> EnvironmentResolution = resolveAccounts) = UsageService(
+        scope,
+        mapOf(
+            Agent.CLAUDE to UsageSource { environment -> reading(Agent.CLAUDE, environment.variables["CLAUDE_CONFIG_DIR"]?.length ?: 1) },
+            Agent.CODEX to UsageSource { reading(Agent.CODEX, 7) },
+        ),
+        interval,
+        resolve,
+        base = { mapOf("HOME" to "/home") },
+    )
+
+    @Test
+    fun anAgentIsReadOnceForEachAccountThatTheEnvironmentsInUseLeadTo() {
+        val service = serviceOfAccounts()
+
+        service.want(setOf(Agent.CLAUDE, Agent.CODEX), listOf("koin", null, "kodein", "ghost"))
+        await("both agents are read") { service.readings.value.keys == setOf(Agent.CLAUDE, Agent.CODEX) }
+
+        val claude = service.readings.value.getValue(Agent.CLAUDE)
+        // Standard first, and an environment that has no file is Standard.
+        assertEquals(listOf(listOf(null), listOf("kodein"), listOf("koin")), claude.accounts.map { it.environments })
+        assertEquals(listOf(1, 7, 5), claude.accounts.map { it.reading!!.primary!!.percentUsed })
+        assertTrue(claude.severalAccounts)
+        // What Codex reads its account from is the same in all of them: it is read once, and the names are all there.
+        val codex = service.readings.value.getValue(Agent.CODEX)
+        assertEquals(1, codex.accounts.size)
+        assertFalse(codex.severalAccounts)
+        assertEquals(listOf(null, "kodein", "koin"), codex.accounts.single().environments)
+        service.stop()
+    }
+
+    @Test
+    fun anAccountThatCannotBeReadIsThereWithNoReadingSoThatTheOthersAreToldApart() {
+        val service = UsageService(
+            scope,
+            mapOf(Agent.CLAUDE to UsageSource { environment -> if (environment.variables["CLAUDE_CONFIG_DIR"] == "/koin") null else reading(Agent.CLAUDE, 3) }),
+            60_000.milliseconds,
+            resolveAccounts,
+            base = { emptyMap() },
+        )
+
+        service.want(setOf(Agent.CLAUDE), listOf("koin", "kodein"))
+        await("claude is read") { service.readings.value[Agent.CLAUDE] != null }
+
+        val claude = service.readings.value.getValue(Agent.CLAUDE)
+        assertEquals(listOf(listOf("kodein"), listOf("koin")), claude.accounts.map { it.environments })
+        assertEquals(listOf(listOf("kodein")), claude.readings.map { it.environments })
+        assertTrue(claude.severalAccounts, "The one that was read is still told from the other by its name")
+        service.stop()
+    }
+
+    @Test
+    fun withNoEnvironmentNothingIsRead() {
+        val read = AtomicInteger()
+        val service = UsageService(scope, mapOf(Agent.CLAUDE to UsageSource { read.incrementAndGet(); reading(Agent.CLAUDE, 1) }), 60_000.milliseconds)
+
+        service.want(setOf(Agent.CLAUDE), emptyList())
+        service.refreshNow()
+        Thread.sleep(150)
+
+        assertEquals(0, read.get())
+        assertEquals(emptyMap(), service.readings.value)
+    }
+
+    @Test
+    fun anAccountThatNoEnvironmentLeadsToAnyMoreLosesItsReadingAndTheOthersKeepTheirs() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val calls = AtomicInteger()
+        val service = UsageService(
+            scope,
+            mapOf(Agent.CLAUDE to UsageSource { environment -> if (calls.incrementAndGet() > 2) gate.await(); reading(Agent.CLAUDE, environment.variables["CLAUDE_CONFIG_DIR"]?.length ?: 1) }),
+            60_000.milliseconds,
+            resolveAccounts,
+            base = { emptyMap() },
+        )
+        service.want(setOf(Agent.CLAUDE), listOf("kodein", "koin"))
+        await("both accounts") { service.readings.value[Agent.CLAUDE]?.accounts?.size == 2 }
+
+        // The filter hides one of the environments: it is read again, slowly, and what is shown meanwhile is what stays.
+        service.want(setOf(Agent.CLAUDE), listOf("koin"))
+
+        val claude = service.readings.value.getValue(Agent.CLAUDE)
+        assertEquals(listOf(listOf("koin")), claude.accounts.map { it.environments })
+        assertEquals(5, claude.accounts.single().reading!!.primary!!.percentUsed)
+        service.stop()
+    }
+
+    @Test
+    fun theAccountsAreWorkedOutAgainAtEachReadingBecauseTheFilesOfTheEnvironmentsMayHaveBeenEdited() {
+        var directory = "/one"
+        val service = UsageService(
+            scope,
+            mapOf(Agent.CLAUDE to UsageSource { environment -> reading(Agent.CLAUDE, environment.variables.getValue("CLAUDE_CONFIG_DIR").length) }),
+            60_000.milliseconds,
+            { name -> if (name == null) EnvironmentResolution.Standard else account(directory) },
+            base = { emptyMap() },
+        )
+        service.want(setOf(Agent.CLAUDE), listOf("work"))
+        await("the first reading") { service.readings.value[Agent.CLAUDE]?.accounts?.single()?.reading?.primary?.percentUsed == 4 }
+
+        directory = "/another"
+        service.refreshNow()
+
+        await("the account of the edited file") { service.readings.value[Agent.CLAUDE]?.accounts?.single()?.reading?.primary?.percentUsed == 8 }
+        service.stop()
+    }
+
     @Test
     fun theProcessRunnerGivesWhatAProgramPrintedAndItsCode() {
         val result = ProcessCommandRunner.run(listOf("/bin/sh", "-c", "printf hello; exit 2"), directory, 5_000)!!
@@ -229,7 +349,7 @@ class UsageServiceTest {
             runner = { command, _, _ -> seen += command; CommandResult(0, """{"result":"Current session: 26% used · resets 5:49am (Europe/Paris)"}""") },
         )
 
-        val reading = source.read()!!
+        val reading = source.read(EnvironmentChange.NONE)!!
 
         assertEquals(listOf(listOf("/bin/claude", "-p", "/usage", "--output-format", "json")), seen)
         assertEquals(26, reading.primary!!.percentUsed)
@@ -247,7 +367,7 @@ class UsageServiceTest {
     }
 
     @Test
-    fun claudeIsReadWithTheEnvironmentAskedAtEachReading() = runBlocking {
+    fun claudeIsReadWithTheEnvironmentItIsGivenAtEachReading() = runBlocking {
         val seen = mutableListOf<EnvironmentChange>()
         val runner = object : CommandRunner {
             override fun run(command: List<String>, directory: Path, timeoutMs: Long): CommandResult? = error("Run with its environment")
@@ -257,20 +377,18 @@ class UsageServiceTest {
                 return CommandResult(1, "")
             }
         }
-        var account = "kodein"
-        val source = ClaudeUsageSource(Path.of("/bin/claude"), directory, runner) { EnvironmentChange(mapOf("CLAUDE_CONFIG_DIR" to account), emptySet()) }
+        val source = ClaudeUsageSource(Path.of("/bin/claude"), directory, runner)
 
-        source.read()
-        account = "perso"
-        source.read()
+        source.read(EnvironmentChange(mapOf("CLAUDE_CONFIG_DIR" to "kodein"), emptySet()))
+        source.read(EnvironmentChange(mapOf("CLAUDE_CONFIG_DIR" to "perso"), emptySet()))
 
         assertEquals(listOf("kodein", "perso"), seen.map { it.variables.getValue("CLAUDE_CONFIG_DIR") })
     }
 
     @Test
     fun claudeFailingIsNoReading() = runBlocking {
-        assertNull(ClaudeUsageSource(Path.of("/bin/claude"), directory, runner = { _, _, _ -> CommandResult(1, "") }).read())
-        assertNull(ClaudeUsageSource(Path.of("/bin/claude"), directory, runner = { _, _, _ -> null }).read())
+        assertNull(ClaudeUsageSource(Path.of("/bin/claude"), directory, runner = { _, _, _ -> CommandResult(1, "") }).read(EnvironmentChange.NONE))
+        assertNull(ClaudeUsageSource(Path.of("/bin/claude"), directory, runner = { _, _, _ -> null }).read(EnvironmentChange.NONE))
     }
 
     @Test
@@ -284,10 +402,10 @@ class UsageServiceTest {
             },
         )
 
-        assertNull(source("1.1.10").read())
+        assertNull(source("1.1.10").read(EnvironmentChange.NONE))
         assertEquals(listOf(listOf("/bin/agy", "--version")), seen)
         seen.clear()
-        assertEquals(50, source("1.3.5").read()!!.primary!!.percentUsed)
+        assertEquals(50, source("1.3.5").read(EnvironmentChange.NONE)!!.primary!!.percentUsed)
         assertEquals(listOf("/bin/agy", "-p", "/usage", "--output-format", "json", "--print-timeout", "20s"), seen.last())
     }
 
@@ -308,7 +426,7 @@ class UsageServiceTest {
         )
         server.toFile().setExecutable(true)
 
-        val reading = CodexUsageSource(listOf(server.toString()), directory).read()!!
+        val reading = CodexUsageSource(listOf(server.toString()), directory).read(EnvironmentChange.NONE)!!
 
         assertEquals(41, reading.primary!!.percentUsed)
         assertEquals("Session", reading.primary!!.label)
@@ -320,7 +438,7 @@ class UsageServiceTest {
         server.writeText("#!/bin/sh\nsleep 30\n")
         server.toFile().setExecutable(true)
 
-        assertNull(CodexUsageSource(listOf(server.toString()), directory, timeoutMs = 500).read())
+        assertNull(CodexUsageSource(listOf(server.toString()), directory, timeoutMs = 500).read(EnvironmentChange.NONE))
     }
 
     @Test

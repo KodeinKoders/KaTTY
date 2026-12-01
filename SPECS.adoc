@@ -774,7 +774,14 @@ The folders of the other agents are not followed.
 === Other uses
 
 * The AI command, asked from a terminal or a run, has the environment of its workspace; its `PATH` is still the login shell's.
-* The usage of the agents is read with the default environment of the settings.
+* The usage of the agents is read for each account that the environments in use lead to: the environments of the workspaces that the filter shows (Standard alone when there is no workspace, none when the filter hides them all).
+** The account of an agent is told by the variables that choose it (Claude Code: `CLAUDE_CONFIG_DIR`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`; Codex: `CODEX_HOME`, `OPENAI_API_KEY`; all of them `HOME`).
+Environments that lead to the same account are read once and shown together.
+Antigravity and Oh My Pi have `HOME` only, OpenCode and Kilo Code nothing: they are read once.
+** An environment that has no file is Standard.
+** An agent with several accounts shows each one under its name, Standard first and then by name, and the name stays when only one could be read; an agent with one account shows none.
+** A limit that is hidden is hidden for every account of the agent.
+** The default environment of the settings plays no part in it.
 
 === Badges
 

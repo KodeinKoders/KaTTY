@@ -41,7 +41,7 @@ class OpenCodeUsageSourceTest {
             }
         }
 
-        val reading = runBlocking { source().read() }
+        val reading = runBlocking { source().read(EnvironmentChange.NONE) }
 
         assertEquals(
             UsageReading(Agent.OPENCODE, emptyList(), listOf(UsageSpend("Today", 1.0), UsageSpend("7 days", 11.0), UsageSpend("This month", 111.0))),
@@ -51,7 +51,7 @@ class OpenCodeUsageSourceTest {
 
     @Test
     fun noDatabaseIsNoReading() {
-        assertNull(runBlocking { source().read() })
+        assertNull(runBlocking { source().read(EnvironmentChange.NONE) })
     }
 
     @Test

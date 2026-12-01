@@ -54,7 +54,7 @@ class OmpUsageSourceTest {
         )
         val runner = Recorder(CommandResult(0, """{"overall":{"totalCost":1}}"""))
 
-        val reading = runBlocking { source(runner).read() }
+        val reading = runBlocking { source(runner).read(EnvironmentChange.NONE) }
 
         assertEquals(
             UsageReading(Agent.OMP, emptyList(), listOf(UsageSpend("Today", 1.0), UsageSpend("7 days", 11.0), UsageSpend("This month", 111.0))),
@@ -70,7 +70,7 @@ class OmpUsageSourceTest {
 
         assertEquals(
             UsageReading(Agent.OMP, emptyList(), listOf(UsageSpend("Today", 0.0), UsageSpend("7 days", 0.0), UsageSpend("This month", 0.0))),
-            runBlocking { source(Recorder(CommandResult(0, ""))).read() },
+            runBlocking { source(Recorder(CommandResult(0, ""))).read(EnvironmentChange.NONE) },
         )
     }
 
@@ -78,17 +78,17 @@ class OmpUsageSourceTest {
     fun aCommandThatFailsOrDoesNotRunIsNoReadingEvenWithADatabaseThatMayBeOutOfDate() {
         fill("2026-10-20T01:00:00Z" to 1.0)
 
-        assertNull(runBlocking { source(Recorder(CommandResult(1, ""))).read() })
-        assertNull(runBlocking { source(Recorder(null)).read() })
+        assertNull(runBlocking { source(Recorder(CommandResult(1, ""))).read(EnvironmentChange.NONE) })
+        assertNull(runBlocking { source(Recorder(null)).read(EnvironmentChange.NONE) })
     }
 
     @Test
     fun noDatabaseOrOneThatIsNotOmpsIsNoReading() {
         val runner = Recorder(CommandResult(0, ""))
-        assertNull(runBlocking { source(runner).read() })
+        assertNull(runBlocking { source(runner).read(EnvironmentChange.NONE) })
 
         SqliteDatabase.open(database, readOnly = false).use { it.execute("CREATE TABLE other (x integer)") }
-        assertNull(runBlocking { source(runner).read() })
+        assertNull(runBlocking { source(runner).read(EnvironmentChange.NONE) })
     }
 
     @Test

@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -23,6 +24,10 @@ import androidx.compose.ui.unit.dp
 import app.katty.core.Agent
 import app.katty.core.OPEN_SESSIONS_KEY
 import app.katty.core.OpenSessions
+import app.katty.core.AccountUsage
+import app.katty.core.AgentUsage
+import app.katty.core.EnvironmentChange
+import app.katty.core.UsageAccountKey
 import app.katty.core.UsageReading
 import app.katty.core.UsageSpend
 import app.katty.core.UsageWindow
@@ -38,8 +43,8 @@ class UsagePanelTest {
     private val now = Instant.parse("2026-10-15T00:00:00Z")
 
     private val readings = mapOf(
-        Agent.CLAUDE to UsageReading(Agent.CLAUDE, listOf(UsageWindow("Session", 82, now.plusSeconds(53 * 60)), UsageWindow("Week", 40, now.plusSeconds(3 * 86400)))),
-        Agent.CODEX to UsageReading(Agent.CODEX, listOf(UsageWindow("Session", 41, now.plusSeconds((2 * 60 + 10) * 60)))),
+        Agent.CLAUDE to AgentUsage.of(UsageReading(Agent.CLAUDE, listOf(UsageWindow("Session", 82, now.plusSeconds(53 * 60)), UsageWindow("Week", 40, now.plusSeconds(3 * 86400))))),
+        Agent.CODEX to AgentUsage.of(UsageReading(Agent.CODEX, listOf(UsageWindow("Session", 41, now.plusSeconds((2 * 60 + 10) * 60))))),
     )
 
     private val agents = listOf(Agent.CLAUDE, Agent.CODEX, Agent.COPILOT)
@@ -278,7 +283,7 @@ class UsagePanelTest {
     }
 
     private val spendReadings = mapOf(
-        Agent.OPENCODE to UsageReading(Agent.OPENCODE, emptyList(), listOf(UsageSpend("Today", 1.5), UsageSpend("7 days", 12.0), UsageSpend("This month", 40.256))),
+        Agent.OPENCODE to AgentUsage.of(UsageReading(Agent.OPENCODE, emptyList(), listOf(UsageSpend("Today", 1.5), UsageSpend("7 days", 12.0), UsageSpend("This month", 40.256)))),
     )
 
     @Test
@@ -326,7 +331,7 @@ class UsagePanelTest {
 
     @Test
     fun withEveryPeriodHiddenTheAgentSaysSo() = runComposeUiTest {
-        val hidden = spendReadings.getValue(Agent.OPENCODE).spend.map { usageKey(Agent.OPENCODE, it.label) }.toSet()
+        val hidden = spendReadings.getValue(Agent.OPENCODE).accounts.single().reading!!.spend.map { usageKey(Agent.OPENCODE, it.label) }.toSet()
         setContent { KattyTheme(false) { UsageList(listOf(Agent.OPENCODE), spendReadings, now, UsageVariant.FULL, Modifier.width(240.dp), hidden = hidden) } }
 
         onNodeWithText("No limit shown").assertExists()
@@ -420,5 +425,80 @@ class UsagePanelTest {
             }
             assertTrue(rendered.count(if (dark) 0xE5A93D else 0xA85F00) > 100, "The bar of Claude Code is drawn ($dark, $suffix)")
         }
+    }
+
+    // Claude Code with an account for each of two environments, and one of them with no reading.
+    private fun twoAccounts(second: UsageReading? = UsageReading(Agent.CLAUDE, listOf(UsageWindow("Session", 10, null), UsageWindow("Week", 2, null)))) = mapOf(
+        Agent.CLAUDE to AgentUsage(
+            listOf(
+                AccountUsage(UsageAccountKey.SINGLE, listOf(null), UsageReading(Agent.CLAUDE, listOf(UsageWindow("Session", 82, null), UsageWindow("Week", 40, null)))),
+                AccountUsage(UsageAccountKey.of(setOf("A"), EnvironmentChange(mapOf("A" to "b"), emptySet()), emptyMap()), listOf("koin"), second),
+            ),
+        ),
+    )
+
+    @Test
+    fun anAgentWithSeveralAccountsHasTheBarsOfEachWithTheNamesOfItsEnvironments() = runComposeUiTest {
+        setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), twoAccounts(), now, UsageVariant.FULL, Modifier.width(240.dp)) } }
+
+        onNodeWithContentDescription("Environment standard").assertExists()
+        onNodeWithContentDescription("Environment koin").assertExists()
+        onNodeWithText("82% used").assertExists()
+        onNodeWithText("10% used").assertExists()
+        onNodeWithText("2% used").assertExists()
+    }
+
+    @Test
+    fun anAgentWithOneAccountHasNoNames() = runComposeUiTest {
+        setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), readings, now, UsageVariant.FULL, Modifier.width(240.dp)) } }
+
+        onNodeWithText("82% used").assertExists()
+        onAllNodesWithContentDescription("Environment standard").assertCountEquals(0)
+    }
+
+    @Test
+    fun anAccountThatCouldNotBeReadIsLeftOutButTheOneThatWasStillHasItsName() = runComposeUiTest {
+        setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), twoAccounts(second = null), now, UsageVariant.FULL, Modifier.width(240.dp)) } }
+
+        onNodeWithText("82% used").assertExists()
+        onNodeWithContentDescription("Environment standard").assertExists()
+        onAllNodesWithContentDescription("Environment koin").assertCountEquals(0)
+    }
+
+    @Test
+    fun theCompactListHasALineOfNamesAboveTheBarsOfEachAccountAndTheTooltipSaysThemAll() = runComposeUiTest {
+        setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), twoAccounts(), now, UsageVariant.COMPACT, Modifier.width(240.dp)) } }
+
+        onNodeWithContentDescription("Environment standard").assertExists()
+        onNodeWithContentDescription("Environment koin").assertExists()
+        onNodeWithContentDescription("standard: Session: 82% used; Week: 40% used. koin: Session: 10% used; Week: 2% used").assertExists()
+    }
+
+    @Test
+    fun theRailHasThePercentOfEachAccountThatIsToldApart() = runComposeUiTest {
+        setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), twoAccounts(), now, UsageVariant.RAIL) } }
+
+        onNodeWithText("82%").assertExists()
+        onNodeWithText("10%").assertExists()
+        onAllNodesWithText("40%").assertCountEquals(0)
+    }
+
+    @Test
+    fun whenTheFilterHidesEveryEnvironmentTheUsageSaysSoInsteadOfAMeter() = runComposeUiTest {
+        setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE, Agent.CODEX), emptyMap(), now, UsageVariant.FULL, Modifier.width(240.dp), noEnvironment = true) } }
+
+        assertEquals(2, onAllNodesWithText("No environment is shown").fetchSemanticsNodes().size)
+        onAllNodesWithText("No meter").assertCountEquals(0)
+    }
+
+    @Test
+    fun aLimitThatIsHiddenIsHiddenForEveryAccountOfTheAgent() = runComposeUiTest {
+        setContent {
+            KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), twoAccounts(), now, UsageVariant.FULL, Modifier.width(240.dp), hidden = setOf(usageKey(Agent.CLAUDE, "Week"))) }
+        }
+
+        onNodeWithText("82% used").assertExists()
+        onNodeWithText("10% used").assertExists()
+        onAllNodesWithText("Week").assertCountEquals(0)
     }
 }

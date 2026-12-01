@@ -36,8 +36,13 @@ private val logger = LoggerFactory.getLogger("app.katty.core.Usage")
 
 /** Where an agent's usage is read from: its own command, which does not cost a turn. */
 public fun interface UsageSource {
-    /** The reading, or `null` when it cannot be had: the agent is not logged in, its command failed, or it printed something unknown. */
-    public suspend fun read(): UsageReading?
+    /**
+     * The reading, or `null` when it cannot be had: the agent is not logged in, its command failed, or it printed something unknown.
+     *
+     * @param environment What the command is run with: an environment of KaTTY (see [Environments]), whose account is the one that is read. A source
+     * that reads a database, the same for every environment, leaves it alone.
+     */
+    public suspend fun read(environment: EnvironmentChange): UsageReading?
 }
 
 /** The result of a command that was run. */
@@ -103,19 +108,14 @@ public object ProcessCommandRunner : CommandRunner {
     private const val OUTPUT_GRACE_MS = 500L
 }
 
-/**
- * `claude -p /usage`: Claude Code prints its usage without a turn, as text.
- *
- * @param environment What the command is run with, asked at each reading: the default environment of the settings, whose account it reads.
- */
+/** `claude -p /usage`: Claude Code prints its usage without a turn, as text, for the account that the environment it is run with chooses. */
 public class ClaudeUsageSource(
     private val executable: Path,
     private val directory: Path,
     private val runner: CommandRunner = ProcessCommandRunner,
-    private val environment: () -> EnvironmentChange = { EnvironmentChange.NONE },
 ) : UsageSource {
-    override suspend fun read(): UsageReading? = withContext(Dispatchers.IO) {
-        runner.run(listOf(executable.toString(), "-p", "/usage", "--output-format", "json"), directory, TIMEOUT_MS, environment())
+    override suspend fun read(environment: EnvironmentChange): UsageReading? = withContext(Dispatchers.IO) {
+        runner.run(listOf(executable.toString(), "-p", "/usage", "--output-format", "json"), directory, TIMEOUT_MS, environment)
             ?.takeIf { it.exitCode == 0 }?.let { UsageParsers.claude(it.output) }
     }
 
@@ -132,12 +132,11 @@ public class AntigravityUsageSource(
     private val executable: Path,
     private val directory: Path,
     private val runner: CommandRunner = ProcessCommandRunner,
-    private val environment: () -> EnvironmentChange = { EnvironmentChange.NONE },
 ) : UsageSource {
-    override suspend fun read(): UsageReading? = withContext(Dispatchers.IO) {
+    override suspend fun read(environment: EnvironmentChange): UsageReading? = withContext(Dispatchers.IO) {
         val version = runner.run(listOf(executable.toString(), "--version"), directory, 5_000)?.takeIf { it.exitCode == 0 }?.output ?: return@withContext null
         if (!isAtLeast(version, MINIMUM)) return@withContext null
-        runner.run(listOf(executable.toString(), "-p", "/usage", "--output-format", "json", "--print-timeout", "20s"), directory, 30_000, environment())
+        runner.run(listOf(executable.toString(), "-p", "/usage", "--output-format", "json", "--print-timeout", "20s"), directory, 30_000, environment)
             ?.takeIf { it.exitCode == 0 }?.let { UsageParsers.antigravity(it.output) }
     }
 
@@ -163,13 +162,12 @@ public class CodexUsageSource(
     private val command: List<String>,
     private val directory: Path,
     private val timeoutMs: Long = 20_000,
-    private val environment: () -> EnvironmentChange = { EnvironmentChange.NONE },
 ) : UsageSource {
-    override suspend fun read(): UsageReading? = withContext(Dispatchers.IO) {
+    override suspend fun read(environment: EnvironmentChange): UsageReading? = withContext(Dispatchers.IO) {
         try {
             Files.createDirectories(directory)
             val process = ProcessBuilder(command).directory(directory.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD)
-                .also { environment().applyTo(it.environment()) }.start()
+                .also { environment.applyTo(it.environment()) }.start()
             // Reading a line waits for as long as the server is silent: ending the process is what ends the wait.
             val watchdog = Thread {
                 try {
@@ -224,16 +222,26 @@ public class CodexUsageSource(
 /**
  * The usage of the agents that are shown, read from their own commands and read again every [interval]: a reading that fails is no reading,
  * and an agent that has no source has no meter. Nothing is read for an agent that is not wanted.
+ *
+ * An agent is read for each of its accounts ([usageAccounts]): the environments in use that are asked for lead to one or more of them, each read once.
+ *
+ * @param resolve What an environment is, asked at each reading: its file may have been edited. Standard is `null`.
+ * @param base The environment that KaTTY was started with.
  */
 public class UsageService(
     private val scope: CoroutineScope,
     private val sources: Map<Agent, UsageSource>,
     private val interval: Duration = 2.minutes,
+    private val resolve: (String?) -> EnvironmentResolution = { if (it == null) EnvironmentResolution.Standard else EnvironmentResolution.Missing(it) },
+    private val base: () -> Map<String, String> = { System.getenv() },
 ) {
-    private val mutableReadings = MutableStateFlow<Map<Agent, UsageReading>>(emptyMap())
+    private val mutableReadings = MutableStateFlow<Map<Agent, AgentUsage>>(emptyMap())
 
-    /** What the agents say of their usage, for the ones that were read. */
-    public val readings: StateFlow<Map<Agent, UsageReading>> get() = mutableReadings
+    /**
+     * What the agents say of their usage, for the ones that were read. An agent that none of its accounts could be read for is not there; one that
+     * some could be read for has all of them, the others with no reading.
+     */
+    public val readings: StateFlow<Map<Agent, AgentUsage>> get() = mutableReadings
 
     private val mutableRefreshing = MutableStateFlow(false)
 
@@ -241,18 +249,30 @@ public class UsageService(
     public val refreshing: StateFlow<Boolean> get() = mutableRefreshing
 
     private var wanted: Set<Agent> = emptySet()
+    private var environments: List<String?> = listOf(null)
     private var loop: Job? = null
     private val reading = Mutex()
 
-    /** Reads [agents] now and from then on. Agents that are no longer wanted lose their reading. */
+    /**
+     * Reads [agents] now and from then on, for the accounts of [environments] (`null` is Standard; none, and nothing is read). Agents that are no
+     * longer wanted lose their reading, and so do the accounts that no environment leads to any more.
+     */
     @Synchronized
-    public fun want(agents: Set<Agent>) {
-        val relevant = agents.filter { it in sources }.toSet()
-        if (relevant == wanted && loop != null) return
+    public fun want(agents: Set<Agent>, environments: List<String?> = listOf(null)) {
+        val relevant = if (environments.isEmpty()) emptySet() else agents.filter { it in sources }.toSet()
+        if (relevant == wanted && environments == this.environments && loop != null) return
         wanted = relevant
-        mutableReadings.value = mutableReadings.value.filterKeys { it in relevant }
+        this.environments = environments
+        mutableReadings.value = mutableReadings.value.mapNotNull { (agent, usage) ->
+            if (agent !in relevant) return@mapNotNull null
+            // What stays is what was read for the accounts that are still asked for, with the names of the environments that lead to them now.
+            val accounts = accountsOf(agent).map { account -> AccountUsage(account.key, account.environments, usage.accounts.firstOrNull { it.key == account.key }?.reading) }
+            if (accounts.none { it.reading != null }) null else agent to AgentUsage(accounts)
+        }.toMap()
         restart()
     }
+
+    private fun accountsOf(agent: Agent): List<UsageAccount> = usageAccounts(agent, environments, resolve, base())
 
     /**
      * Reads the wanted agents now, which is the same as the loop doing it, and then every [interval] from this reading. Nothing happens while
@@ -291,18 +311,22 @@ public class UsageService(
     private suspend fun readWanted() {
         for (agent in wanted) {
             val source = sources[agent] ?: continue
-            val reading = try {
-                source.read()
-            } catch (e: CancellationException) {
-                // The readings were started again (the agents that are wanted changed): this one is not a failure, and what was read stays.
-                throw e
-            } catch (e: Exception) {
-                logger.debug("Could not read the usage of {}", agent, e)
-                null
+            // The accounts are worked out at each reading: the environments' files may have been edited since the last one.
+            val accounts = accountsOf(agent).map { account ->
+                val reading = try {
+                    source.read(account.change)
+                } catch (e: CancellationException) {
+                    // The readings were started again (what is wanted changed): this one is not a failure, and what was read stays.
+                    throw e
+                } catch (e: Exception) {
+                    logger.debug("Could not read the usage of {} for {}", agent, account.environments, e)
+                    null
+                }
+                AccountUsage(account.key, account.environments, reading)
             }
             // A reading that did not suspend may end after the loop was cancelled: it is not written over what the new one does.
             currentCoroutineContext().ensureActive()
-            mutableReadings.value = if (reading == null) mutableReadings.value - agent else mutableReadings.value + (agent to reading)
+            mutableReadings.value = if (accounts.none { it.reading != null }) mutableReadings.value - agent else mutableReadings.value + (agent to AgentUsage(accounts))
         }
     }
 
@@ -343,7 +367,7 @@ public class OpenCodeUsageSource internal constructor(
 ) : UsageSource {
     public constructor() : this(OpenCodeStore(), Instant::now, ZoneId.systemDefault())
 
-    override suspend fun read(): UsageReading? = withContext(Dispatchers.IO) {
+    override suspend fun read(environment: EnvironmentChange): UsageReading? = withContext(Dispatchers.IO) {
         val spend = spendPeriods(clock(), zone).map { (label, since) -> UsageSpend(label, store.spend(since) ?: return@withContext null) }
         UsageReading(agent, windows = emptyList(), spend = spend)
     }
@@ -367,14 +391,13 @@ public class OmpUsageSource internal constructor(
     private val runner: CommandRunner,
     private val clock: () -> Instant,
     private val zone: ZoneId,
-    private val environment: () -> EnvironmentChange = { EnvironmentChange.NONE },
 ) : UsageSource {
-    public constructor(executable: Path, directory: Path, environment: () -> EnvironmentChange = { EnvironmentChange.NONE }) : this(
-        executable, directory, Path.of(System.getProperty("user.home"), ".omp", "stats.db"), ProcessCommandRunner, Instant::now, ZoneId.systemDefault(), environment,
+    public constructor(executable: Path, directory: Path) : this(
+        executable, directory, Path.of(System.getProperty("user.home"), ".omp", "stats.db"), ProcessCommandRunner, Instant::now, ZoneId.systemDefault(),
     )
 
-    override suspend fun read(): UsageReading? = withContext(Dispatchers.IO) {
-        runner.run(listOf(executable.toString(), "stats", "-j"), directory, TIMEOUT_MS, environment())?.takeIf { it.exitCode == 0 } ?: return@withContext null
+    override suspend fun read(environment: EnvironmentChange): UsageReading? = withContext(Dispatchers.IO) {
+        runner.run(listOf(executable.toString(), "stats", "-j"), directory, TIMEOUT_MS, environment)?.takeIf { it.exitCode == 0 } ?: return@withContext null
         val spend = SqliteDatabase.read(database) { db ->
             spendPeriods(clock(), zone).map { (label, since) ->
                 UsageSpend(label, db.query("SELECT COALESCE(SUM(cost_total), 0) FROM messages WHERE timestamp >= ?", since) { it.double(0) ?: 0.0 }.first())
@@ -389,22 +412,16 @@ public class OmpUsageSource internal constructor(
 }
 
 /**
- * The sources of the agents that are installed, which have a command that reports their usage.
- *
- * @param environment What their commands are run with, asked at each reading: the default environment of the settings, so that the account that
- * is read is the one that most projects use.
+ * The sources of the agents that are installed, which have a command that reports their usage. What a command is run with is asked at each reading
+ * ([UsageSource.read]): an account for each environment in use ([usageAccounts]).
  */
-public fun usageSources(
-    detected: Map<Agent, Path>,
-    directory: Path,
-    environment: () -> EnvironmentChange = { EnvironmentChange.NONE },
-): Map<Agent, UsageSource> = buildMap {
-    detected[Agent.CLAUDE]?.let { put(Agent.CLAUDE, ClaudeUsageSource(it, directory, environment = environment)) }
-    detected[Agent.ANTIGRAVITY]?.let { put(Agent.ANTIGRAVITY, AntigravityUsageSource(it, directory, environment = environment)) }
-    detected[Agent.CODEX]?.let { put(Agent.CODEX, CodexUsageSource(listOf(it.toString(), "app-server"), directory, environment = environment)) }
+public fun usageSources(detected: Map<Agent, Path>, directory: Path): Map<Agent, UsageSource> = buildMap {
+    detected[Agent.CLAUDE]?.let { put(Agent.CLAUDE, ClaudeUsageSource(it, directory)) }
+    detected[Agent.ANTIGRAVITY]?.let { put(Agent.ANTIGRAVITY, AntigravityUsageSource(it, directory)) }
+    detected[Agent.CODEX]?.let { put(Agent.CODEX, CodexUsageSource(listOf(it.toString(), "app-server"), directory)) }
     // It has no allowance: what it spent is read from its database.
     detected[Agent.OPENCODE]?.let { put(Agent.OPENCODE, OpenCodeUsageSource()) }
     // It has no allowance either: what it spent is read from its statistics database, which its own command brings up to date.
-    detected[Agent.OMP]?.let { put(Agent.OMP, OmpUsageSource(it, directory, environment)) }
+    detected[Agent.OMP]?.let { put(Agent.OMP, OmpUsageSource(it, directory)) }
     detected[Agent.KILO]?.let { put(Agent.KILO, OpenCodeUsageSource(OpenCodeStore.kilo(), Instant::now, ZoneId.systemDefault(), Agent.KILO)) }
 }
