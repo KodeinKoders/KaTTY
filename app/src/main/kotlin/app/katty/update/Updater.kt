@@ -11,7 +11,6 @@ import app.katty.core.UpdateState
 import app.katty.core.UpdateUnavailable
 import app.katty.core.isCheckDue
 import app.katty.core.parseManifest
-import app.katty.core.updateDiskImageName
 import app.katty.core.updatePolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,8 +46,8 @@ internal const val FEED_PROPERTY = "katty.update.feed"
  *
  * It looks when the user's settings say ([UpdatePolicy], which the organization's managed preferences may impose), a minute after it starts and
  * then once an hour whether a look is due (the time of the last one is kept in [KattyDirectories.updates], so that "weekly" outlives a restart),
- * and when the user asks. A version that is found is said ([UpdateAction.NOTIFY]) or downloaded, and only an application that
- * [UpdateVerifier] accepted is ever [UpdateState.Ready]. Nothing runs on the UI thread.
+ * and when the user asks. A version that is found is said ([UpdateAction.NOTIFY]) or downloaded, and only a version that the [Installation] of
+ * the system checked (on macOS [UpdateVerifier], on Windows [MsiVerifier]) is ever [UpdateState.Ready]. Nothing runs on the UI thread.
  */
 internal class Updater(
     private val directories: KattyDirectories,
@@ -57,20 +56,35 @@ internal class Updater(
     private val scope: CoroutineScope,
     private val http: UpdateHttp,
     private val managed: () -> ManagedUpdates = ::readManagedUpdates,
-    private val bundle: BundleLocation = locateBundle(),
-    private val verifier: UpdateVerifier = UpdateVerifier(),
+    private val installation: Installation = currentInstallation(directories),
     private val feedOverride: URI? = System.getProperty(FEED_PROPERTY)?.takeIf { it.isNotBlank() }?.let(::URI),
     private val clock: () -> Instant = Instant::now,
     private val firstCheckDelay: Duration = 1.minutes,
     private val tick: Duration = 1.hours,
-    private val finish: (pid: Long, old: Path, app: Path, relaunch: Boolean, log: Path) -> Unit =
-        { pid, old, app, relaunch, log -> startFinisher(pid, old, app, relaunch, log) },
 ) {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     private val busy = Mutex()
     private var loop: Job? = null
+
+    /**
+     * The version whose installation failed: a look that the user did not ask for does not download it again (it would fail again at each quit),
+     * one that the user asks for does. Kept in [failedFile], so that a launch after the next one does not try it again either.
+     */
+    private var failed: AppVersion?
+        get() = runCatching { AppVersion.parse(Files.readString(failedFile).trim()) }.getOrNull()
+        set(value) {
+            runCatching {
+                if (value == null) Files.deleteIfExists(failedFile)
+                else {
+                    Files.createDirectories(directories.updates)
+                    Files.writeString(failedFile, value.toString())
+                }
+            }.onFailure { logger.debug("Could not write {}", failedFile, it) }
+        }
+
+    private val failedFile: Path get() = directories.updates.resolve("failed-version")
 
     private val lastCheckFile: Path get() = directories.updates.resolve("last-check")
 
@@ -118,43 +132,29 @@ internal class Updater(
         _state.value is UpdateState.Ready && policy().enabled && (relaunch || policy().action == UpdateAction.INSTALL_ON_QUIT)
 
     /**
-     * Puts the version that is ready in the place of the application, which then exits, and starts what deletes the old one and, when [relaunch],
-     * opens the new one. Called once everything is saved, just before the application exits. False when nothing was installed.
+     * Puts the version that is ready in the place of the application, which then exits, and starts what finishes the installation and, when
+     * [relaunch], opens the new one. Called once everything is saved, just before the application exits. False when nothing was installed.
      */
     fun installAtExit(relaunch: Boolean): Boolean {
         val ready = _state.value as? UpdateState.Ready ?: return false
-        val installed = bundle as? BundleLocation.Installed ?: return false
-        return try {
-            swapBundles(installed.staged, installed.app)
-            logger.info("KaTTY {} is installed in {}", ready.version, installed.app)
-            finish(ProcessHandle.current().pid(), installed.staged, installed.app, relaunch, directories.updates.resolve("install.log"))
-            true
-        } catch (e: Exception) {
-            logger.warn("Could not install KaTTY {}", ready.version, e)
-            false
-        }
+        return installation.installAtExit(ready.version, relaunch)
     }
 
-    /** A version that waits next to the application from an earlier run is ready if it is newer and still checks; anything else is deleted. */
+    /**
+     * A version that waits from an earlier run is ready if it is newer and still checks; anything else is deleted (by the [Installation]). A
+     * version whose installation failed is said, and not taken back.
+     */
     private fun prepare() {
-        val installed = when (bundle) {
-            is BundleLocation.Unavailable -> {
-                _state.value = UpdateState.Unavailable(bundle.reason, RELEASES_PAGE)
-                return
-            }
-            is BundleLocation.Installed -> bundle
+        installation.unavailable?.let { reason ->
+            _state.value = UpdateState.Unavailable(reason, RELEASES_PAGE)
+            return
         }
         runCatching { Files.list(directories.updates).use { files -> files.filter { it.fileName.toString().endsWith(".part") }.toList() }.forEach(Files::deleteIfExists) }
-        val staged = installed.staged
-        if (!Files.exists(staged)) return
-        val version = runCatching { verifier.versionOf(staged) }.getOrNull()
-        val ready = version != null && current != null && version > current && runCatching { verifier.verifyApp(staged, version) }.isSuccess
-        if (ready) {
-            _state.value = UpdateState.Ready(version, null)
-        } else {
-            logger.info("Deleting {}: it is not a newer version that checks", staged)
-            runCatching { deleteRecursively(staged) }
+        installation.failure()?.let { failure ->
+            failure.version?.let { failed = it }
+            _state.value = UpdateState.Failed(failure.reason)
         }
+        installation.takeBack(current)?.let { _state.value = UpdateState.Ready(it, null) }
     }
 
     private suspend fun check(userAsked: Boolean) {
@@ -170,14 +170,16 @@ internal class Updater(
                 _state.value = UpdateState.Unavailable(UpdateUnavailable.DISABLED_BY_ADMIN)
                 return null
             }
-            if (bundle is BundleLocation.Unavailable) {
-                _state.value = UpdateState.Unavailable(bundle.reason, RELEASES_PAGE)
+            val target = installation.target
+            installation.unavailable?.let { reason ->
+                _state.value = UpdateState.Unavailable(reason, RELEASES_PAGE)
                 return null
             }
+            if (target == null) return null
             val before = _state.value
             if (before !is UpdateState.Ready) _state.value = UpdateState.Checking
             val manifest = try {
-                parseManifest(http.text(policy.feed), allowFiles = feedOverride?.scheme == "file")
+                parseManifest(http.text(policy.feed), allowFiles = feedOverride?.scheme == "file", target = target)
             } catch (e: Exception) {
                 logger.info("Could not read the manifest {}", policy.feed, e)
                 // A look that the user did not ask for and that fails says nothing over what was said: the network may only be down for now.
@@ -195,6 +197,14 @@ internal class Updater(
                 _state.value = if (before is UpdateState.Ready) before else UpdateState.UpToDate(now)
                 return null
             }
+            if (manifest.version == failed) {
+                if (!userAsked) {
+                    logger.info("KaTTY {} is not downloaded again: its installation failed", manifest.version)
+                    if (before is UpdateState.Failed) _state.value = before else _state.value = UpdateState.Failed("KaTTY ${manifest.version} could not be installed")
+                    return null
+                }
+                failed = null
+            }
             logger.info("KaTTY {} is available ({} runs)", manifest.version, current)
             if (policy.action == UpdateAction.NOTIFY) {
                 _state.value = UpdateState.Available(manifest)
@@ -207,29 +217,28 @@ internal class Updater(
     }
 
     private suspend fun download(manifest: UpdateManifest) {
-        val installed = bundle as? BundleLocation.Installed ?: return
+        if (installation.unavailable != null) return
         if (!busy.tryLock()) return
         try {
             val version = manifest.version
-            val dmg = directories.updates.resolve(updateDiskImageName(version))
+            val file = installation.downloadPath(version)
             var shown = -1
             try {
                 _state.value = UpdateState.Downloading(version, 0f)
-                http.download(manifest.dmg, dmg, manifest.size, manifest.sha256) { read ->
+                http.download(manifest.download, file, manifest.size, manifest.sha256) { read ->
                     val percent = (read * 100 / manifest.size).toInt()
                     if (percent != shown) {
                         shown = percent
                         _state.value = UpdateState.Downloading(version, percent / 100f)
                     }
                 }
-                verifier.verifyAndStage(dmg, version, installed.staged)
-                logger.info("KaTTY {} is ready in {}", version, installed.staged)
+                installation.stage(file, version)
                 _state.value = UpdateState.Ready(version, manifest.notes)
             } catch (e: Exception) {
                 logger.warn("Could not download KaTTY {}", version, e)
                 _state.value = UpdateState.Failed(reasonOf(e))
             } finally {
-                runCatching { Files.deleteIfExists(dmg) }
+                runCatching { Files.deleteIfExists(file) }
             }
         } finally {
             busy.unlock()

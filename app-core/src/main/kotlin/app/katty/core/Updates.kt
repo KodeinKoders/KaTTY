@@ -38,13 +38,16 @@ public class AppVersion private constructor(public val numbers: List<Int>) : Com
 }
 
 /**
- * What the release workflow publishes beside the disk image of a release, as `latest.json`: the version, where its disk image is, how big it is and
- * its SHA-256, and the page of the release. The application reads it at `releases/latest/download/latest.json`, which GitHub sends to the file of
- * the release that is the latest, and which is not its REST API (no limit of requests for an address).
+ * What the release workflow publishes with the files of a release, as `latest.json`: the version, the page of the release, and for each system
+ * where its file is, how big it is and its SHA-256: the disk image of macOS at the top level (`dmg`, `size`, `sha256`, as the first versions read
+ * it), and the installers of Windows under `windows`, by processor (`{"x64": {"msi": …, "size": …, "sha256": …}, "arm64": …}`). The application
+ * reads it at `releases/latest/download/latest.json`, which GitHub sends to the file of the release that is the latest, and which is not its REST
+ * API (no limit of requests for an address). [parseManifest] gives what it says for one [UpdateTarget].
  */
 public data class UpdateManifest(
     val version: AppVersion,
-    val dmg: URI,
+    /** The file of the [UpdateTarget] that the manifest was read for: the disk image, or the installer. */
+    val download: URI,
     val size: Long,
     val sha256: String,
     val notes: URI?,
@@ -53,23 +56,50 @@ public data class UpdateManifest(
 /** A manifest that is not one: the application says so and installs nothing. */
 public class UpdateManifestException(message: String) : Exception(message)
 
+/** What a system updates itself with: its file in a release, named after the version as the release workflow names it. */
+public enum class UpdateTarget(
+    /** The key of the processor under `windows` in the manifest; `null` for macOS, whose disk image is at the top level. */
+    public val windowsKey: String?,
+) {
+    MACOS(null),
+    WINDOWS_X64("x64"),
+    WINDOWS_ARM64("arm64"),
+    ;
+
+    /** The name of the file of [version]. */
+    public fun fileName(version: AppVersion): String = if (windowsKey == null) "KaTTY-$version.dmg" else "KaTTY-$version-$windowsKey.msi"
+
+    /** What the file is, in words: `disk image`, `installer for Windows x64`. */
+    public val description: String get() = if (windowsKey == null) "disk image" else "installer for Windows $windowsKey"
+
+    public companion object {
+        /** The target of the system and the processor that run, `null` for one that KaTTY does not update (Linux, Windows on x86). */
+        public fun of(osName: String = System.getProperty("os.name"), osArch: String = System.getProperty("os.arch")): UpdateTarget? = when {
+            osName.startsWith("Mac") -> MACOS
+            osName.startsWith("Windows") && osArch in setOf("amd64", "x86_64") -> WINDOWS_X64
+            osName.startsWith("Windows") && osArch == "aarch64" -> WINDOWS_ARM64
+            else -> null
+        }
+    }
+}
+
 private val manifestJson = Json { ignoreUnknownKeys = true }
 
 /** The name of the disk image of a version, as the build names it. */
-public fun updateDiskImageName(version: AppVersion): String = "KaTTY-$version.dmg"
+public fun updateDiskImageName(version: AppVersion): String = UpdateTarget.MACOS.fileName(version)
 
 /**
- * Reads a manifest. Its fields that are not known are ignored, so that one can be added. The addresses must be `https` (`file` too when
- * [allowFiles], which only a feed given for a test is), the SHA-256 is 64 hexadecimal digits, and the disk image is named after the version
- * ([updateDiskImageName]): what does not say what it claims is not taken.
+ * Reads a manifest for [target]. Its fields that are not known are ignored, so that one can be added. The addresses must be `https` (`file` too
+ * when [allowFiles], which only a feed given for a test is), the SHA-256 is 64 hexadecimal digits, and the file is named after the version
+ * ([UpdateTarget.fileName]): what does not say what it claims is not taken.
  */
-public fun parseManifest(text: String, allowFiles: Boolean = false): UpdateManifest {
+public fun parseManifest(text: String, allowFiles: Boolean = false, target: UpdateTarget = UpdateTarget.MACOS): UpdateManifest {
     val root = runCatching { manifestJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
         ?: throw UpdateManifestException("the manifest is not a JSON object")
 
-    fun string(name: String): String? = (root[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    fun JsonObject.string(name: String): String? = (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-    fun address(name: String): URI? {
+    fun JsonObject.address(name: String): URI? {
         val text = string(name) ?: return null
         val uri = runCatching { URI(text) }.getOrNull() ?: throw UpdateManifestException("$name is not an address")
         val scheme = uri.scheme?.lowercase()
@@ -77,15 +107,20 @@ public fun parseManifest(text: String, allowFiles: Boolean = false): UpdateManif
         return uri
     }
 
-    val version = string("version")?.let { AppVersion.parse(it) } ?: throw UpdateManifestException("the manifest has no version")
-    val dmg = address("dmg") ?: throw UpdateManifestException("the manifest has no disk image")
-    val size = (root["size"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it > 0 }
+    val version = root.string("version")?.let { AppVersion.parse(it) } ?: throw UpdateManifestException("the manifest has no version")
+    // Where the fields of the target's file are, and the name of its address.
+    val (entry, field) = when (val key = target.windowsKey) {
+        null -> root to "dmg"
+        else -> ((root["windows"] as? JsonObject)?.get(key) as? JsonObject ?: throw UpdateManifestException("the manifest has no ${target.description}")) to "msi"
+    }
+    val download = entry.address(field) ?: throw UpdateManifestException("the manifest has no ${target.description}")
+    val size = (entry["size"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it > 0 }
         ?: throw UpdateManifestException("the manifest has no size")
-    val sha256 = string("sha256")?.lowercase()?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
+    val sha256 = entry.string("sha256")?.lowercase()?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
         ?: throw UpdateManifestException("the manifest has no SHA-256")
-    val name = dmg.path?.substringAfterLast('/')
-    if (name != updateDiskImageName(version)) throw UpdateManifestException("the disk image $name is not the one of $version")
-    return UpdateManifest(version, dmg, size, sha256, address("notes"))
+    val name = download.path?.substringAfterLast('/')
+    if (name != target.fileName(version)) throw UpdateManifestException("the ${target.description} $name is not the one of $version")
+    return UpdateManifest(version, download, size, sha256, root.address("notes"))
 }
 
 /** How often the application looks for a new version. */
@@ -177,7 +212,7 @@ public fun updatePolicy(settings: Settings, managed: ManagedUpdates, defaultFeed
 
 /** Why the application cannot update itself. */
 public enum class UpdateUnavailable {
-    /** It runs from Gradle or a jar: there is no bundle to replace. */
+    /** It runs from Gradle or a jar, or from a folder that no installer of Windows put it in: there is nothing to replace. */
     NOT_PACKAGED,
 
     /** macOS runs it from a hidden copy, as it does for an application that was downloaded and not moved. */

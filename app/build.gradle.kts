@@ -596,6 +596,12 @@ val usageDescriptions = mapOf(
 // The tests that do not run on Windows, and why: the others run there, their scripts with TestProgram of terminal's test fixtures, and their
 // shell PowerShell where they need a real one (TestShells.kt).
 val notOnWindows = mapOf(
+    // The updates of macOS: its bundle and the tools that check and swap it (Windows has its own, WindowsInstallationTest).
+    "app.katty.update.BundleSwapTest" to "macOS's renamex_np, and a finisher in sh",
+    "app.katty.update.ManagedPreferencesTest" to "the managed preferences of macOS (CFPreferences)",
+    "app.katty.update.RunningBundleTest" to "the paths of a bundle of macOS",
+    "app.katty.update.UpdateVerifierTest" to "codesign, hdiutil and spctl of macOS",
+    "app.katty.update.UpdaterTest.aNewerVersionIsDownloadedAndInstalledOnQuit" to "a bundle of macOS swapped by renamex_np",
     // Closing the console of ConPTY ends what is attached to it: no program of the run outlives it, as one in a group of its own that ignores the
     // hang-up does on a Unix system (measured: a program that TestProgram ran with `&` was gone 193 ms after the session was closed).
     "app.katty.terminals.RunTerminalsTest.aNewRunStartsOnceWhatTheOldOneStartedHasEnded" to "a program that outlives the hang-up, which a console has none of",

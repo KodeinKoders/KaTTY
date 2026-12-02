@@ -56,7 +56,8 @@ private val logger = LoggerFactory.getLogger("app.katty.Main")
 fun main() {
     // Before anything uses AWT: the menu bar of macOS is named by what this says when it starts.
     nameApplication()
-    // Before anything goes on the network: the updates go through the proxy that macOS is set to, as Safari does (an HTTP, HTTPS or SOCKS one).
+    // Before anything goes on the network: the updates go through the proxy that the system is set to, as its browser does (an HTTP, HTTPS or SOCKS
+    // one; on Windows, the one of its Internet settings, which Java says it reads: not tried there).
     System.setProperty("java.net.useSystemProxies", "true")
     // What runs it is not always the JetBrains Runtime that the build asks for (an IDE's run configuration, a `java -jar`), and some of what KaTTY
     // does depends on it: watching the repositories is the system's on the JetBrains Runtime, and polls elsewhere.

@@ -7,6 +7,7 @@ import app.katty.core.Settings
 import app.katty.core.UpdateAction
 import app.katty.core.UpdateCheck
 import app.katty.core.UpdateState
+import app.katty.core.UpdateTarget
 import app.katty.core.UpdateUnavailable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,8 +78,9 @@ class UpdaterTest {
 
     private fun updater(feed: java.net.URI, location: BundleLocation = bundle, current: String = "1.0.10") = Updater(
         directories, AppVersion.parse(current), { settings }, scope, UpdateHttp("1.0.10"),
-        managed = { managed }, bundle = location, verifier = verifier, feedOverride = feed,
-        firstCheckDelay = 0.milliseconds, finish = { _, _, _, relaunch, _ -> finished += relaunch },
+        managed = { managed },
+        installation = MacBundleInstallation(location, verifier, directories.updates, finish = { _, _, _, relaunch, _ -> finished += relaunch }),
+        feedOverride = feed, firstCheckDelay = 0.milliseconds,
     )
 
     private fun Updater.awaitState(predicate: (UpdateState) -> Boolean): UpdateState = runBlocking {
@@ -214,5 +216,39 @@ class UpdaterTest {
         updater.start()
         Thread.sleep(500)
         assertEquals(UpdateState.Idle, updater.state.value)
+    }
+
+    /** An installation whose last installation of 1.0.11 failed, which counts what it stages. */
+    private inner class FailedInstallation : Installation {
+        val staged = mutableListOf<AppVersion>()
+        private var failure: InstallFailure? = InstallFailure(AppVersion.parse("1.0.11"), "KaTTY 1.0.11 could not be installed (msiexec ended with 1603)")
+        override val target = UpdateTarget.MACOS
+        override val unavailable: UpdateUnavailable? = null
+        override fun downloadPath(version: AppVersion): Path = directories.updates.resolve("download-$version").also { Files.createDirectories(it.parent) }
+        override fun takeBack(current: AppVersion?): AppVersion? = null
+        override fun failure(): InstallFailure? = failure.also { failure = null }
+        override fun stage(download: Path, version: AppVersion) { staged += version }
+        override fun installAtExit(version: AppVersion, relaunch: Boolean) = false
+    }
+
+    @Test
+    fun aVersionWhoseInstallationFailedIsSaidAndOnlyDownloadedAgainWhenTheUserAsks() {
+        val installation = FailedInstallation()
+        val feed = release("1.0.11")
+        val updater = Updater(
+            directories, AppVersion.parse("1.0.10"), { settings }, scope, UpdateHttp("1.0.10"),
+            managed = { managed }, installation = installation, feedOverride = feed, firstCheckDelay = 0.milliseconds,
+        )
+        updater.start()
+        val failed = assertIs<UpdateState.Failed>(updater.awaitState { it is UpdateState.Failed })
+        assertEquals("KaTTY 1.0.11 could not be installed (msiexec ended with 1603)", failed.reason)
+        // The look that the launch makes finds it again, and does not download it.
+        runBlocking { withTimeout(10_000) { while (!Files.exists(directories.updates.resolve("last-check"))) kotlinx.coroutines.delay(20) } }
+        Thread.sleep(300)
+        assertIs<UpdateState.Failed>(updater.state.value)
+        assertTrue(installation.staged.isEmpty(), "it was downloaded again")
+        updater.checkNow()
+        assertIs<UpdateState.Ready>(updater.awaitState { it is UpdateState.Ready })
+        assertEquals(listOf(AppVersion.parse("1.0.11")), installation.staged)
     }
 }

@@ -43,7 +43,7 @@ class UpdatesTest {
     fun aManifestIsRead() {
         val read = parseManifest(manifest(extra = """, "minimumSystem": "14.0""""))
         assertEquals(AppVersion.parse("1.0.330"), read.version)
-        assertEquals(URI("https://github.com/KodeinKoders/KaTTY/releases/download/v1.0.330/KaTTY-1.0.330.dmg"), read.dmg)
+        assertEquals(URI("https://github.com/KodeinKoders/KaTTY/releases/download/v1.0.330/KaTTY-1.0.330.dmg"), read.download)
         assertEquals(97012142L, read.size)
         assertEquals(sha, read.sha256)
         assertEquals(URI("https://github.com/KodeinKoders/KaTTY/releases/tag/v1.0.330"), read.notes)
@@ -70,7 +70,50 @@ class UpdatesTest {
     @Test
     fun aFileIsOnlyTakenFromAFeedOfATest() {
         val text = manifest(dmg = "\"file:///tmp/KaTTY-1.0.330.dmg\"")
-        assertEquals(URI("file:///tmp/KaTTY-1.0.330.dmg"), parseManifest(text, allowFiles = true).dmg)
+        assertEquals(URI("file:///tmp/KaTTY-1.0.330.dmg"), parseManifest(text, allowFiles = true).download)
+    }
+
+    private val release = "https://github.com/KodeinKoders/KaTTY/releases/download/v1.0.330"
+
+    private fun windows(x64: String = "\"$release/KaTTY-1.0.330-x64.msi\"", arm64: String = "\"$release/KaTTY-1.0.330-arm64.msi\"") =
+        manifest(extra = """, "windows": { "x64": { "msi": $x64, "size": 81000000, "sha256": "${"b".repeat(64)}" },
+            "arm64": { "msi": $arm64, "size": 79000000, "sha256": "${"c".repeat(64)}" } }""")
+
+    @Test
+    fun theInstallerOfEachProcessorOfWindowsIsRead() {
+        val x64 = parseManifest(windows(), target = UpdateTarget.WINDOWS_X64)
+        assertEquals(AppVersion.parse("1.0.330"), x64.version)
+        assertEquals(URI("$release/KaTTY-1.0.330-x64.msi"), x64.download)
+        assertEquals(81000000L, x64.size)
+        assertEquals("b".repeat(64), x64.sha256)
+        assertEquals(URI("https://github.com/KodeinKoders/KaTTY/releases/tag/v1.0.330"), x64.notes)
+        val arm64 = parseManifest(windows(), target = UpdateTarget.WINDOWS_ARM64)
+        assertEquals(URI("$release/KaTTY-1.0.330-arm64.msi"), arm64.download)
+        assertEquals("c".repeat(64), arm64.sha256)
+        // macOS reads its disk image as it always did, whatever is beside it.
+        assertEquals(URI("$release/KaTTY-1.0.330.dmg"), parseManifest(windows()).download)
+    }
+
+    @Test
+    fun anInstallerOfWindowsThatIsNotTheOneOfItsProcessorAndVersionIsRefused() {
+        val refused = listOf(
+            manifest(),
+            windows(x64 = "\"$release/KaTTY-1.0.330-arm64.msi\""),
+            windows(x64 = "\"$release/KaTTY-1.0.331-x64.msi\""),
+            windows(x64 = "\"http://github.com/KaTTY-1.0.330-x64.msi\""),
+            windows(x64 = "\"$release/KaTTY-1.0.330.dmg\""),
+            manifest(extra = """, "windows": { "x64": "$release/KaTTY-1.0.330-x64.msi" }"""),
+        )
+        for (text in refused) assertFailsWith<UpdateManifestException>(text) { parseManifest(text, target = UpdateTarget.WINDOWS_X64) }
+    }
+
+    @Test
+    fun theTargetIsTheSystemAndTheProcessorThatRun() {
+        assertEquals(UpdateTarget.MACOS, UpdateTarget.of("Mac OS X", "aarch64"))
+        assertEquals(UpdateTarget.WINDOWS_X64, UpdateTarget.of("Windows 11", "amd64"))
+        assertEquals(UpdateTarget.WINDOWS_ARM64, UpdateTarget.of("Windows 11", "aarch64"))
+        assertNull(UpdateTarget.of("Windows 11", "x86"))
+        assertNull(UpdateTarget.of("Linux", "amd64"))
     }
 
     @Test

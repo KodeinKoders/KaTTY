@@ -599,8 +599,7 @@ To try KaTTY without touching your projects and settings, start it with `-Dkatty
 
 === Updates
 
-A KaTTY installed from the disk image of a release updates itself to the latest release.
-This is on macOS only: on Windows, KaTTY does not update itself.
+A KaTTY installed from a release, from its disk image on macOS or from its installer on Windows, updates itself to the latest release.
 The *Updates* page of the settings says how often it looks for one (hourly, daily, weekly, or only when you ask), and what it does with one it finds:
 
 * *Notify*: it says so in the title bar, and downloads it when you ask.
@@ -608,11 +607,12 @@ The *Updates* page of the settings says how often it looks for one (hourly, dail
 * *Install on quit*, the default: it also installs it when you quit KaTTY.
 
 KaTTY never restarts on its own: installing an update stops the programs of your terminals, as quitting does, and asks first when something runs.
-It only installs a version that is signed by Kodein and notarized by Apple.
-It reads `latest.json` of the latest release on GitHub, and goes through the proxy that macOS is set to.
+It only installs a version that is signed by Kodein: notarized by Apple on macOS, and signed with Kodein's certificate on Windows.
+It reads `latest.json` of the latest release on GitHub, and goes through the proxy that the system is set to.
 A copy that runs from the disk image, or from the Downloads folder, does not update itself: move it to the Applications folder first.
+On Windows, only the KaTTY that its installer put in `%LOCALAPPDATA%\KaTTY` updates itself, once it has quit, and not while another KaTTY runs from there.
 
-An organization can set the updates with a configuration profile, in the preferences domain `net.kodein.app.katty`.
+On macOS, an organization can set the updates with a configuration profile, in the preferences domain `net.kodein.app.katty`.
 Only the values that a profile imposes are read:
 
 [cols="1,1,3"]

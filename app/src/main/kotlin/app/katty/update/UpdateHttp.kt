@@ -25,7 +25,7 @@ import javax.net.ssl.X509ExtendedTrustManager
 private val logger = LoggerFactory.getLogger("app.katty.update.UpdateHttp")
 
 /**
- * What the updates fetch: the manifest and the disk image, in `https` (a `file` address only for a feed given for a test), through the proxy
+ * What the updates fetch: the manifest and the disk image or the installer, in `https` (a `file` address only for a feed given for a test), through the proxy
  * that macOS is set to (`java.net.useSystemProxies`, which `main` sets before anything goes on the network), and trusting the authorities of the
  * keychain as well as Java's, so that a proxy of a company that inspects TLS with its own authority is trusted as Safari trusts it.
  * Nothing is sent about the user: the `User-Agent` is the application and its version.
@@ -88,16 +88,16 @@ internal class UpdateHttp(
                         val count = stream.read(buffer)
                         if (count < 0) break
                         read += count
-                        if (read > size) throw IOException("the disk image is bigger than the manifest says")
+                        if (read > size) throw IOException("the download is bigger than the manifest says")
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
                         progress(read)
                     }
                 }
             }
-            if (read != size) throw IOException("the disk image has $read bytes, the manifest says $size")
+            if (read != size) throw IOException("the download has $read bytes, the manifest says $size")
             val actual = HexFormat.of().formatHex(digest.digest())
-            if (actual != sha256) throw IOException("the SHA-256 of the disk image is not the one of the manifest")
+            if (actual != sha256) throw IOException("the SHA-256 of the download is not the one of the manifest")
             Files.move(part, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } finally {
             Files.deleteIfExists(part)
