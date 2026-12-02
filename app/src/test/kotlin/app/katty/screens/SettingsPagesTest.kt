@@ -440,7 +440,8 @@ class SettingsPagesTest {
 
         onNodeWithText("DETECTED AGENTS").performScrollTo().assertExists()
         onNodeWithText("1 of the ${Agent.entries.size} agents", substring = true).assertExists()
-        onNodeWithContentDescription("Claude Code: Detected, ~/.local/bin/claude").assertExists()
+        // The home is abbreviated with the separator of the system.
+        onNodeWithContentDescription("Claude Code: Detected, ~${java.io.File.separator}${java.nio.file.Path.of(".local", "bin", "claude")}").assertExists()
         for (agent in Agent.entries - Agent.CLAUDE) onNodeWithContentDescription("${agent.displayName}: Not found").assertExists()
     }
 

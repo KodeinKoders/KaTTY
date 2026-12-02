@@ -540,7 +540,7 @@ private fun DetectedAgentList(agents: Map<Agent, Path>, usageStatuses: Map<Agent
         val path = agents[agent]
         Row(
             Modifier.padding(start = 8.dp, end = 8.dp).heightIn(min = 28.dp)
-                .semantics(mergeDescendants = true) { contentDescription = "${agent.displayName}: ${if (path != null) "Detected, ${homeAbbreviated(path.toString())}" else "Not found"}" },
+                .semantics(mergeDescendants = true) { contentDescription = "${agent.displayName}: ${if (path != null) "Detected, ${path.toString().abbreviatedHome()}" else "Not found"}" },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -548,7 +548,7 @@ private fun DetectedAgentList(agents: Map<Agent, Path>, usageStatuses: Map<Agent
             AgentTile(agent.glyph(), Modifier.alpha(if (path != null) 1f else DISABLED_ICON_ALPHA), size = TileSize.LIST)
             Text(agent.displayName, color = if (path != null) colors.text else colors.muted)
             // Where it was found, else the program that was looked for; the path may be cut, and its tooltip has it whole.
-            val where = path?.let { homeAbbreviated(it.toString()) } ?: agent.executable
+            val where = path?.let { it.toString().abbreviatedHome() } ?: agent.executable
             Box(Modifier.weight(1f)) {
                 Tooltip(tooltip = { Text(if (path != null) path.toString() else "${agent.executable} is in no folder of the PATH") }) {
                     Text(where, color = colors.muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -757,7 +757,7 @@ private fun EnvironmentsPage(
                     onCustom = { onCustomColor(environment.name) },
                 )
                 for (file in environment.files) {
-                    OneLine(homeAbbreviated(file.path.toString()), Modifier.padding(start = 12.dp), color = colors.muted, fontSize = 11.sp)
+                    OneLine(file.path.toString().abbreviatedHome(), Modifier.padding(start = 12.dp), color = colors.muted, fontSize = 11.sp)
                     val problem = when {
                         file.unreadable -> "⚠ Cannot be read"
                         file.ignoredLines == 1 -> "⚠ 1 line ignored (line ${file.firstIgnoredLine})"
