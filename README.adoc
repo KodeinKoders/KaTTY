@@ -347,10 +347,12 @@ In a dialog that asks you to confirm, the keyboard starts on the red button: Ent
 == Agent compatibility
 
 KaTTY knows these agents by name: it recognizes them, shows their logo, and finds out which of them are installed on your machine.
+The Agents page of the settings lists them, with where each one was found in the `PATH` of your login shell, or that it was not.
+An icon at the end of an installed agent says whether its usage is read, could be, cannot be, or failed (its tooltip says why): a click turns the reading on or off.
 What more it can do depends on what each agent offers.
 
 Where a cell gives a version, it is the *minimum version*: the first one that tells KaTTY what it is doing, by reporting its state (OSC 7501).
-Older versions look like plain shells in the sidebar, and so do Copilot CLI, Junie, Aider, Cline, Kilo Code and Cursor Agent, which do not report yet.
+Older versions look like plain shells in the sidebar, and so do Junie, Aider, Cline, Kilo Code and Cursor Agent, which do not report yet.
 
 [cols="2h,3,3,2,4"]
 |===
@@ -376,8 +378,8 @@ Older versions look like plain shells in the sidebar, and so do Copilot CLI, Jun
 
 | Copilot CLI
 | Yes
-| No
-| No
+| 1.0.106
+| Yes
 | 1.0.22
 
 | Junie
@@ -453,19 +455,21 @@ A terminal that KaTTY itself started on a conversation of its own (`--resume`, `
 WARNING: *Yes (undocumented)* means that resuming relies on files that the agent does not document (where it writes the identifier of its conversation), and may therefore break when the agent changes them: it then starts a new conversation.
 
 * *Live state* comes from the agent itself: KaTTY does not install hooks or read the screen.
-An agent that does not report, such as Copilot CLI, Junie, Aider, Cline, Cursor Agent or an older version of the others, looks like a plain shell in the sidebar and never calls for you.
-Copilot CLI will be compatible once https://github.com/github/copilot-cli/issues/5112[this issue] is resolved, and Junie once https://youtrack.jetbrains.com/issue/JUNIE-5904/Support-OSC-7501-Program-Status-escape-sequences-in-Junie-CLI[this one] is.
+An agent that does not report, such as Junie, Aider, Cline, Cursor Agent or an older version of the others, looks like a plain shell in the sidebar and never calls for you.
+Junie will be compatible once https://youtrack.jetbrains.com/issue/JUNIE-5904/Support-OSC-7501-Program-Status-escape-sequences-in-Junie-CLI[this issue] is resolved.
 Kilo Code does not report its state yet: https://github.com/Kilo-Org/kilocode/issues/14973[this request] to emit it is open.
 * The *agent board* is not a list of known agents: any program that reports its state (OSC 7501) gets a card, whatever it is.
 The agents above only add their logo and their name, and a program that does not report has no card.
 * The *usage meters* use the agents' own commands.
 Claude Code is asked `claude -p /usage`, Antigravity `agy -p /usage` and Codex `codex app-server` (its `account/rateLimits/read` request); none of them costs a turn.
-Copilot CLI has no command that gives the usage without costing a turn, so it has no meter.
-Junie has none either yet: it will get one once https://youtrack.jetbrains.com/issue/JUNIE-5895/CLI-command-to-query-AI-credit-balance-and-quota[this issue] is resolved.
+Copilot CLI has no command that gives the usage without costing a turn: what it spent is read from its own database (`session-store.db` in `~/.copilot`, or in its `COPILOT_HOME`), read-only.
+It counts AI credits, which KaTTY shows in dollars at the $0.01 that GitHub gives a credit, before what your plan includes.
+The database is not documented by Copilot, so a version that changes it shows that the reading failed, in the settings.
+Junie has no meter yet: it will get one once https://youtrack.jetbrains.com/issue/JUNIE-5895/CLI-command-to-query-AI-credit-balance-and-quota[this issue] is resolved.
 OpenCode and Kilo Code (whose command line is OpenCode's) have no limit to meter, but the header of their pane and their card on the board show how full the context of their session is (a ring) and what the session cost.
 They are read from the agent's own database, read-only: KaTTY asks them nothing and reads no credential. Kilo Code's `kilo stats` is not used: it starts a process that writes a log file each time, and prints boxes for people to read, where the database says the same without that.
 A model that the agent does not list (one of your own gateway, or Kilo's `kilo-auto/free`) has a cost and no ring.
-In the usage panel they show what they spent today, over the last 7 days and this month, over all their sessions.
+In the usage panel they show what they spent today, this week (from Monday) and this month, over all their sessions.
 Oh My Pi does the same, from its own statistics database (`~/.omp/stats.db`): its `omp stats -j` prints the last 24 hours and nothing else, so KaTTY runs that command only to bring the database up to date (omp does not keep it while it runs, and it takes a third of a second), and reads the periods from the database. The first time, omp makes the database.
 Above the agents, one line says how many sessions are open across all the agents and what they cost together: it can be hidden from the chooser, and so can each period.
 Antigravity needs version 1.1.11 or later.

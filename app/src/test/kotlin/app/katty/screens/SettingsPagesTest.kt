@@ -18,6 +18,10 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasClickAction
+import app.katty.core.UsageStatus
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -70,7 +74,7 @@ class SettingsPagesTest {
                     fontFamilies = families,
                     shortcuts = shortcuts,
                     onShortcuts = { shortcuts = it },
-                    agents = agents,
+                    agents = agents.associateWith { java.nio.file.Path.of("/usr/local/bin", it.executable) },
                     onAbout = { abouts++ },
                 )
             }
@@ -354,6 +358,62 @@ class SettingsPagesTest {
         assertTrue(settings.attentionSound)
     }
 
+    // Every agent that KaTTY supports is listed, with where it was found or that it was not; the page looks for them again when it is shown.
+    @Test
+    fun theAgentsPageListsEverySupportedAgentWithWhereItWasFound() = runSkikoComposeUiTest(size = Size(1400f, 2400f)) {
+        var detections = 0
+        setContent {
+            KattyTheme(dark = false) {
+                SettingsContent(
+                    page = page, onPage = { page = it }, settings = settings, onChange = { change -> settings = change(settings) },
+                    schemes = emptyList(), fontFamilies = emptyList(), shortcuts = shortcuts, onShortcuts = { shortcuts = it },
+                    agents = mapOf(Agent.CLAUDE to java.nio.file.Path.of(System.getProperty("user.home"), ".local/bin/claude")),
+                    onAbout = {}, onDetectAgents = { detections++ },
+                )
+            }
+        }
+        assertEquals(0, detections, "Another page does not look for them")
+        goTo(SettingsPage.AGENTS)
+        assertEquals(1, detections)
+
+        onNodeWithText("DETECTED AGENTS").performScrollTo().assertExists()
+        onNodeWithText("1 of the ${Agent.entries.size} agents", substring = true).assertExists()
+        onNodeWithContentDescription("Claude Code: Detected, ~/.local/bin/claude").assertExists()
+        for (agent in Agent.entries - Agent.CLAUDE) onNodeWithContentDescription("${agent.displayName}: Not found").assertExists()
+    }
+
+    // Each installed agent says where the reading of its usage is; a click turns it on or off, except where KaTTY cannot read it.
+    @Test
+    fun theUsageOfEachInstalledAgentHasAStatusThatAClickTurnsOnOrOff() = runSkikoComposeUiTest(size = Size(1400f, 2400f)) {
+        val toggled = mutableListOf<Pair<Agent, Boolean>>()
+        val installed = listOf(Agent.CLAUDE, Agent.CODEX, Agent.COPILOT, Agent.JUNIE)
+        page = SettingsPage.AGENTS
+        setContent {
+            KattyTheme(dark = false) {
+                SettingsContent(
+                    page = page, onPage = { page = it }, settings = settings, onChange = { change -> settings = change(settings) },
+                    schemes = emptyList(), fontFamilies = emptyList(), shortcuts = shortcuts, onShortcuts = { shortcuts = it },
+                    agents = installed.associateWith { java.nio.file.Path.of("/usr/local/bin", it.executable) }, onAbout = {},
+                    usageStatuses = mapOf(
+                        Agent.CLAUDE to UsageStatus.On, Agent.CODEX to UsageStatus.Off,
+                        Agent.COPILOT to UsageStatus.Failed("the database of Copilot CLI could not be read"), Agent.JUNIE to UsageStatus.Unsupported,
+                    ),
+                    onUsageShown = { agent, on -> toggled += agent to on },
+                )
+            }
+        }
+
+        fun status(agent: Agent, text: String) = onNodeWithContentDescription("Usage of ${agent.displayName}: $text")
+        status(Agent.CLAUDE, "Its usage is read every 2 minutes. Click to stop.").performScrollTo().performClick()
+        status(Agent.CODEX, "Its usage can be read. Click to read it.").performScrollTo().performClick()
+        status(Agent.COPILOT, "Its usage could not be read: the database of Copilot CLI could not be read. Click to stop reading it.").performScrollTo().performClick()
+        status(Agent.JUNIE, "KaTTY cannot read the usage of Junie.").performScrollTo().assertHasNoClickAction()
+        waitForIdle()
+
+        assertEquals(listOf(Agent.CLAUDE to false, Agent.CODEX to true, Agent.COPILOT to false), toggled)
+        onAllNodesWithContentDescription("Usage of", substring = true).assertCountEquals(4)
+    }
+
     // The text of the AI command's field.
     private fun ComposeUiTest.aiCommandText(): String =
         onNodeWithContentDescription("AI command").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
@@ -367,7 +427,7 @@ class SettingsPagesTest {
         onNodeWithContentDescription("AI agent: Claude Code").assertExists()
 
         onNodeWithContentDescription("AI agent: Claude Code").performClick()
-        onNodeWithText("Codex").performClick()
+        onNode(hasText("Codex") and hasClickAction()).performClick()
         waitForIdle()
         assertEquals(CODEX_AI, aiCommandText())
         assertEquals(CODEX_AI, settings.aiCommand)
@@ -390,7 +450,7 @@ class SettingsPagesTest {
         onNodeWithContentDescription("AI agent: Off").assertExists()
 
         onNodeWithContentDescription("AI agent: Off").performClick()
-        onNodeWithText("Codex").performClick()
+        onNode(hasText("Codex") and hasClickAction()).performClick()
         waitForIdle()
         onNodeWithContentDescription("AI agent: Codex").performClick()
         onNodeWithText("Off").performClick()
@@ -459,7 +519,7 @@ class SettingsPagesRenderTest {
                         page, onPage = {},
                         settings = Settings(layout = LayoutMode.HORIZONTAL, theme = if (dark) ThemeMode.DARK else ThemeMode.LIGHT),
                         onChange = {}, schemes = ITermColorSchemes.entries, fontFamilies = emptyList(),
-                        shortcuts = ShortcutMap.DEFAULT, onShortcuts = {}, agents = setOf(Agent.CLAUDE), onAbout = {},
+                        shortcuts = ShortcutMap.DEFAULT, onShortcuts = {}, agents = RENDERED_AGENTS, onAbout = {}, usageStatuses = RENDERED_STATUSES,
                     )
                 }
                 // The panel of the page is drawn.
@@ -476,7 +536,7 @@ class SettingsPagesRenderTest {
             KattyTheme(false) {
                 SettingsContent(
                     SettingsPage.TERMINAL, onPage = {}, settings = Settings(), onChange = {}, schemes = emptyList(), fontFamilies = emptyList(),
-                    shortcuts = ShortcutMap.DEFAULT, onShortcuts = {}, agents = emptySet(), onAbout = {},
+                    shortcuts = ShortcutMap.DEFAULT, onShortcuts = {}, agents = emptyMap(), onAbout = {},
                 )
             }
         }
@@ -499,3 +559,18 @@ class SettingsPagesRenderTest {
         }
     }
 }
+
+// What the renders of the Agents page list: an agent for each status of its usage.
+internal val RENDERED_AGENTS = mapOf(
+    Agent.CLAUDE to java.nio.file.Path.of("/opt/homebrew/bin/claude"),
+    Agent.COPILOT to java.nio.file.Path.of("/opt/homebrew/bin/copilot"),
+    Agent.OPENCODE to java.nio.file.Path.of(System.getProperty("user.home"), ".opencode/bin/opencode"),
+    Agent.JUNIE to java.nio.file.Path.of(System.getProperty("user.home"), ".local/bin/junie"),
+)
+
+internal val RENDERED_STATUSES = mapOf(
+    Agent.CLAUDE to UsageStatus.On,
+    Agent.COPILOT to UsageStatus.Failed("the database of Copilot CLI could not be read"),
+    Agent.OPENCODE to UsageStatus.Off,
+    Agent.JUNIE to UsageStatus.Unsupported,
+)

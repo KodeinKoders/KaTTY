@@ -14,8 +14,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -44,6 +46,12 @@ public fun interface UsageSource {
      */
     public suspend fun read(environment: EnvironmentChange): UsageReading?
 }
+
+/**
+ * What a source throws to say why it could not read the usage (an agent too old for it, a database that has not the table): the settings show
+ * it next to the agent. A source that returns `null` failed without saying why.
+ */
+public class UsageProblem(message: String) : Exception(message)
 
 /** The result of a command that was run. */
 public class CommandResult(public val exitCode: Int, public val output: String)
@@ -135,7 +143,7 @@ public class AntigravityUsageSource(
 ) : UsageSource {
     override suspend fun read(environment: EnvironmentChange): UsageReading? = withContext(Dispatchers.IO) {
         val version = runner.run(listOf(executable.toString(), "--version"), directory, 5_000)?.takeIf { it.exitCode == 0 }?.output ?: return@withContext null
-        if (!isAtLeast(version, MINIMUM)) return@withContext null
+        if (!isAtLeast(version, MINIMUM)) throw UsageProblem("Antigravity ${MINIMUM.joinToString(".")} or later is needed to read its usage")
         runner.run(listOf(executable.toString(), "-p", "/usage", "--output-format", "json", "--print-timeout", "20s"), directory, 30_000, environment)
             ?.takeIf { it.exitCode == 0 }?.let { UsageParsers.antigravity(it.output) }
     }
@@ -243,6 +251,14 @@ public class UsageService(
      */
     public val readings: StateFlow<Map<Agent, AgentUsage>> get() = mutableReadings
 
+    private val mutableProblems = MutableStateFlow<Map<Agent, String>>(emptyMap())
+
+    /**
+     * Why the last reading of an agent failed, for the agents whose last reading failed: what its source said ([UsageProblem]), else that it failed.
+     * A reading that works takes it away.
+     */
+    public val problems: StateFlow<Map<Agent, String>> get() = mutableProblems
+
     private val mutableRefreshing = MutableStateFlow(false)
 
     /** Whether the agents are being read: the host shows that the refresh is not available while it is. */
@@ -269,6 +285,7 @@ public class UsageService(
             val accounts = accountsOf(agent).map { account -> AccountUsage(account.key, account.environments, usage.accounts.firstOrNull { it.key == account.key }?.reading) }
             if (accounts.none { it.reading != null }) null else agent to AgentUsage(accounts)
         }.toMap()
+        mutableProblems.value = mutableProblems.value.filterKeys { it in relevant }
         restart()
     }
 
@@ -312,21 +329,30 @@ public class UsageService(
         for (agent in wanted) {
             val source = sources[agent] ?: continue
             // The accounts are worked out at each reading: the environments' files may have been edited since the last one.
+            val problems = mutableListOf<String>()
             val accounts = accountsOf(agent).map { account ->
                 val reading = try {
-                    source.read(account.change)
+                    source.read(account.change).also { if (it == null) problems += UNREADABLE }
                 } catch (e: CancellationException) {
                     // The readings were started again (what is wanted changed): this one is not a failure, and what was read stays.
                     throw e
+                } catch (e: UsageProblem) {
+                    logger.debug("Could not read the usage of {} for {}: {}", agent, account.environments, e.message)
+                    problems += e.message ?: UNREADABLE
+                    null
                 } catch (e: Exception) {
                     logger.debug("Could not read the usage of {} for {}", agent, account.environments, e)
+                    problems += UNREADABLE
                     null
                 }
                 AccountUsage(account.key, account.environments, reading)
             }
             // A reading that did not suspend may end after the loop was cancelled: it is not written over what the new one does.
             currentCoroutineContext().ensureActive()
-            mutableReadings.value = if (accounts.none { it.reading != null }) mutableReadings.value - agent else mutableReadings.value + (agent to AgentUsage(accounts))
+            val read = accounts.any { it.reading != null }
+            mutableReadings.value = if (!read) mutableReadings.value - agent else mutableReadings.value + (agent to AgentUsage(accounts))
+            // An agent fails when none of its accounts could be read: one that some were read for shows them.
+            mutableProblems.value = if (read) mutableProblems.value - agent else mutableProblems.value + (agent to problems.distinct().joinToString("; "))
         }
     }
 
@@ -336,24 +362,29 @@ public class UsageService(
         loop?.cancel()
         loop = null
     }
+
+    public companion object {
+        /** Why a reading failed, when its source did not say. */
+        public const val UNREADABLE: String = "the command failed, or printed what KaTTY cannot read"
+    }
 }
 
 /**
- * The periods that an agent with no allowance says what it spent over, each with when it starts, in milliseconds since the epoch: today and this
- * month as they are in [zone], and the last 7 days from [now]. The labels are what [UsageSpend] shows.
+ * The periods that an agent with no allowance says what it spent over, each with when it starts, in milliseconds since the epoch: today, this week
+ * (from Monday, whatever the locale) and this month, each from midnight as it is in [zone], and each up to [now]. The labels are what [UsageSpend]
+ * shows, and what the periods that the user hides are kept by ([usageKey]).
  */
 internal fun spendPeriods(now: Instant, zone: ZoneId): List<Pair<String, Long>> {
-    val here = now.atZone(zone)
-    val today = here.toLocalDate().atStartOfDay(zone)
+    val day = now.atZone(zone).toLocalDate()
     return listOf(
-        "Today" to today,
-        "7 days" to here.minusDays(7),
-        "This month" to today.withDayOfMonth(1),
-    ).map { (label, since) -> label to since.toInstant().toEpochMilli() }
+        "Today" to day,
+        "This week" to day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
+        "This month" to day.withDayOfMonth(1),
+    ).map { (label, since) -> label to since.atStartOfDay(zone).toInstant().toEpochMilli() }
 }
 
 /**
- * What OpenCode (or Kilo Code, whose CLI is OpenCode's) spent today, over the last 7 days and this month, from its own database
+ * What OpenCode (or Kilo Code, whose CLI is OpenCode's) spent today, this week and this month, from its own database
  * ([OpenCodeStore.spend]): what the assistant's answers cost, in all the sessions. A period that cannot be read is no reading for the agent.
  *
  * @param agent Whose database it is.
@@ -374,7 +405,7 @@ public class OpenCodeUsageSource internal constructor(
 }
 
 /**
- * What omp spent today, over the last 7 days and this month, from its own statistics database (`~/.omp/stats.db`): what each of its requests cost.
+ * What omp spent today, this week and this month, from its own statistics database (`~/.omp/stats.db`): what each of its requests cost.
  *
  * Its `omp stats -j` prints the last 24 hours and nothing else (it has no option for a range, and the series are by hour and by day in UTC), so the periods
  * are not read from what it prints. What the command does that matters is **to bring the database up to date**: omp does not keep it while it runs, it reads the
@@ -412,6 +443,92 @@ public class OmpUsageSource internal constructor(
 }
 
 /**
+ * What Copilot CLI spent today, this week and this month, from its own database (`session-store.db`, in its folder: [copilotHome]), read-only: the AI
+ * credits of its requests (`assistant_usage_events.total_nano_aiu`, credits × 10⁹), at $0.01 a credit, the price GitHub gives them before what a plan
+ * includes. The table is not documented by Copilot.
+ *
+ * `created_at` is written in two forms (`2026-12-02T14:41:17.333Z` by Copilot, `2026-12-02 14:41:17` by the column's default, both UTC): it is compared
+ * with `julianday`, which reads both, and never as text. A database that is not there (Copilot never ran) is nothing spent; one without the table
+ * (a Copilot that does not record it) or that cannot be read is a [UsageProblem].
+ *
+ * @param database Where the database is, for the environment of the account that is read (its `COPILOT_HOME`).
+ * @param zone Where a day, a week and a month start.
+ */
+public class CopilotUsageSource internal constructor(
+    private val database: (EnvironmentChange) -> Path,
+    private val clock: () -> Instant,
+    private val zone: ZoneId,
+) : UsageSource {
+    public constructor() : this({ change -> copilotHome(change).resolve("session-store.db") }, Instant::now, ZoneId.systemDefault())
+
+    override suspend fun read(environment: EnvironmentChange): UsageReading? = withContext(Dispatchers.IO) {
+        val path = database(environment)
+        val periods = spendPeriods(clock(), zone)
+        if (!Files.exists(path)) return@withContext UsageReading(Agent.COPILOT, windows = emptyList(), spend = periods.map { (label, _) -> UsageSpend(label, 0.0) })
+        // The block of `read` cannot throw (what it throws is a failure to read): a database without the table answers no list.
+        val spend = SqliteDatabase.read(path) block@{ db ->
+            val recorded = db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'assistant_usage_events'") { true }.isNotEmpty()
+            if (!recorded) return@block emptyList()
+            periods.map { (label, since) ->
+                val nano = db.query(SPENT_SINCE, Instant.ofEpochMilli(since).toString()) { it.long(0) ?: 0L }.first()
+                UsageSpend(label, nano * USD_PER_NANO_CREDIT)
+            }
+        } ?: throw UsageProblem("the database of Copilot CLI could not be read")
+        if (spend.isEmpty()) throw UsageProblem("this version of Copilot CLI does not record its usage")
+        UsageReading(Agent.COPILOT, windows = emptyList(), spend = spend)
+    }
+
+    private companion object {
+        const val SPENT_SINCE = "SELECT COALESCE(SUM(total_nano_aiu), 0) FROM assistant_usage_events WHERE julianday(created_at) >= julianday(?)"
+
+        // A credit is $0.01, and the column counts credits × 10⁹.
+        const val USD_PER_NANO_CREDIT = 0.01 / 1e9
+    }
+}
+
+/**
+ * The folder of Copilot CLI: its `COPILOT_HOME` in [change] (an environment of KaTTY), else the application's own unless [change] takes it out,
+ * else `~/.copilot`. An empty one is none.
+ */
+public fun copilotHome(change: EnvironmentChange, home: String = System.getProperty("user.home"), inherited: String? = System.getenv(COPILOT_HOME)): Path {
+    val folder = change.variables[COPILOT_HOME] ?: inherited.takeIf { COPILOT_HOME !in change.unset }
+    return folder?.takeIf { it.isNotEmpty() }?.let { Path.of(home).resolve(it) } ?: Path.of(home, ".copilot")
+}
+
+private const val COPILOT_HOME = "COPILOT_HOME"
+
+/** The agents whose usage KaTTY can read, once they are installed: the ones that [usageSources] makes a source for. */
+public val Agent.readsUsage: Boolean get() = this in AGENTS_WITH_USAGE
+
+private val AGENTS_WITH_USAGE = setOf(Agent.CLAUDE, Agent.CODEX, Agent.ANTIGRAVITY, Agent.COPILOT, Agent.OPENCODE, Agent.KILO, Agent.OMP)
+
+/** Where the reading of an agent's usage is, as the settings show it next to an installed agent. */
+public sealed interface UsageStatus {
+    /** It is read. */
+    public data object On : UsageStatus
+
+    /** It could be, and the user does not show it. */
+    public data object Off : UsageStatus
+
+    /** KaTTY cannot read it. */
+    public data object Unsupported : UsageStatus
+
+    /** It is read, and its last reading failed, for [reason]. */
+    public data class Failed(val reason: String) : UsageStatus
+}
+
+/**
+ * Where the reading of [agent]'s usage is: `null` when it is not [detected], then whether KaTTY can read it at all ([readsUsage]), whether the user
+ * shows it ([shown], by the agents' ids, [Settings.usageShown]), and whether its last reading failed ([problems], [UsageService.problems]).
+ */
+public fun usageStatus(agent: Agent, detected: Boolean, shown: Set<String>, problems: Map<Agent, String>): UsageStatus? = when {
+    !detected -> null
+    !agent.readsUsage -> UsageStatus.Unsupported
+    agent.id !in shown -> UsageStatus.Off
+    else -> problems[agent]?.let { UsageStatus.Failed(it) } ?: UsageStatus.On
+}
+
+/**
  * The sources of the agents that are installed, which have a command that reports their usage. What a command is run with is asked at each reading
  * ([UsageSource.read]): an account for each environment in use ([usageAccounts]).
  */
@@ -424,4 +541,6 @@ public fun usageSources(detected: Map<Agent, Path>, directory: Path): Map<Agent,
     // It has no allowance either: what it spent is read from its statistics database, which its own command brings up to date.
     detected[Agent.OMP]?.let { put(Agent.OMP, OmpUsageSource(it, directory)) }
     detected[Agent.KILO]?.let { put(Agent.KILO, OpenCodeUsageSource(OpenCodeStore.kilo(), Instant::now, ZoneId.systemDefault(), Agent.KILO)) }
+    // Its credits are in its own database, in the folder that the environment of each account gives it.
+    if (Agent.COPILOT in detected) put(Agent.COPILOT, CopilotUsageSource())
 }

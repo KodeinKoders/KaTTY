@@ -73,7 +73,7 @@ fun ShortcutTooltip(description: String, shortcut: String?, content: @Composable
 internal fun tooltipText(description: String, shortcut: String?): String =
     if (shortcut.isNullOrEmpty()) description else "$description ($shortcut)"
 
-private const val DISABLED_ICON_ALPHA = 0.4f
+internal const val DISABLED_ICON_ALPHA = 0.4f
 
 /**
  * A small button with a word on it, outlined: unlike Jewel's, whose height is fixed, it grows with its text, so that it is not cut when the text of

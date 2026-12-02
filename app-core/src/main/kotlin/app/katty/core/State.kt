@@ -191,7 +191,7 @@ public data class Settings(
     val boldIsBright: Boolean = false,
     val minimumContrast: MinimumContrast = MinimumContrast.OFF,
     val scrollback: ScrollbackSize = ScrollbackSize.DEFAULT,
-    val usageShown: Set<String> = setOf("claude", "codex", "antigravity", "opencode", "kilocode", "omp"),
+    val usageShown: Set<String> = setOf("claude", "codex", "antigravity", "copilot", "opencode", "kilocode", "omp"),
     val usageHidden: Set<String> = emptySet(),
     val compactUsage: Boolean = false,
     val showUsage: Boolean = true,
@@ -218,6 +218,9 @@ public data class Settings(
 
         /** The sizes that the text of the application can have, from the smallest: one that is kept in the file and is not one of them is the nearest. */
         public val UI_SCALES: List<Float> = listOf(0.8f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 1.75f)
+
+        // What the second period of the spend lines was called, in a key of [usageHidden].
+        private const val FORMER_WEEK = "/7 days"
     }
 
     /** The color scheme of the terminals that have none of their own, in the [dark] or the light application. */
@@ -227,10 +230,16 @@ public data class Settings(
      * These settings with the one scheme of a file written before there were two ([colorScheme]) read into them. The scheme that was the default
      * then (Alabaster, which an older file always writes) was not the user's choice, so the dark one is the new default; any other is theirs, and
      * is the scheme of both until they choose another for one. A file of now has none, and its settings are as they are.
+     *
+     * The second period of the spend lines was the last 7 days, `7 days`, and is the week from Monday, `This week`: a hidden one is kept by its
+     * label ([usageKey]), so it stays hidden under the new one.
      */
     public fun migrated(): Settings {
-        val old = colorScheme ?: return this
-        return copy(lightColorScheme = old, darkColorScheme = if (old == DEFAULT_LIGHT_COLOR_SCHEME) DEFAULT_DARK_COLOR_SCHEME else old, colorScheme = null)
+        val settings = if (usageHidden.none { it.endsWith(FORMER_WEEK) }) this else copy(
+            usageHidden = usageHidden.mapTo(LinkedHashSet()) { if (it.endsWith(FORMER_WEEK)) it.removeSuffix(FORMER_WEEK) + "/This week" else it },
+        )
+        val old = settings.colorScheme ?: return settings
+        return settings.copy(lightColorScheme = old, darkColorScheme = if (old == DEFAULT_LIGHT_COLOR_SCHEME) DEFAULT_DARK_COLOR_SCHEME else old, colorScheme = null)
     }
 
     /** [uiScale] as it is used: the one of [UI_SCALES] that is nearest to it, so that a file that was edited by hand cannot make the text unreadable. */

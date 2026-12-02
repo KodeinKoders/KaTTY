@@ -45,7 +45,7 @@ class KiloUsageTest {
 
         val reading = runBlocking { source.read(EnvironmentChange.NONE) }
 
-        assertEquals(UsageReading(Agent.KILO, emptyList(), listOf(UsageSpend("Today", 0.5), UsageSpend("7 days", 0.5), UsageSpend("This month", 0.5))), reading)
+        assertEquals(UsageReading(Agent.KILO, emptyList(), listOf(UsageSpend("Today", 0.5), UsageSpend("This week", 0.5), UsageSpend("This month", 0.5))), reading)
     }
 
     @Test

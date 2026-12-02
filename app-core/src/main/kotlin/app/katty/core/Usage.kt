@@ -28,7 +28,7 @@ public data class UsageWindow(val label: String, val percentUsed: Int, val reset
 /**
  * What an agent has spent in a period, for an agent that has no allowance to meter.
  *
- * @param label What the period is called: `Today`, `7 days`, `This month`.
+ * @param label What the period is called: `Today`, `This week`, `This month`.
  * @param usd What it cost, in dollars, as the agent counts it.
  */
 public data class UsageSpend(val label: String, val usd: Double)

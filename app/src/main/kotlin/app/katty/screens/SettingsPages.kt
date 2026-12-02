@@ -63,6 +63,7 @@ import app.katty.core.SecureInput
 import app.katty.core.Settings
 import app.katty.core.ThemeMode
 import app.katty.core.aiAgents
+import app.katty.core.UsageStatus
 import app.katty.core.UpdateAction
 import app.katty.core.UpdateCheck
 import app.katty.core.UpdateState
@@ -92,11 +93,19 @@ import app.katty.ui.listKey
 import app.katty.ui.menu
 import app.katty.ui.stepped
 import app.katty.ui.uiScaleFactor
+import app.katty.ui.AgentTile
+import app.katty.ui.DISABLED_ICON_ALPHA
+import app.katty.ui.TileSize
+import app.katty.ui.glyph
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextOverflow
+import java.nio.file.Path
 import kotlinx.coroutines.flow.drop
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Divider
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.TextField
+import org.jetbrains.jewel.ui.component.Tooltip
 import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
 
 /** The name of the font that is bundled, which is what the font family is when the user has not chosen one. */
@@ -161,7 +170,10 @@ internal fun aiCommandSetting(text: String, default: String?): String? {
  * @param schemes The color schemes that the terminals can have.
  * @param fontFamilies The monospaced families of the system, which may still be being listed.
  * @param shortcuts The shortcuts as they are bound, changed through [onShortcuts].
- * @param agents The agents that are installed: the AI command can be the one of any of them, and is the one of the first while the setting is `null`.
+ * @param agents The agents that are installed, with where their program is: the AI command can be the one of any of them, and is the one of the first
+ * while the setting is `null`. The Agents page lists every agent that KaTTY supports, and where it was found.
+ * @param onDetectAgents Looks for the agents again, when the Agents page is shown: one installed meanwhile appears.
+ * @param usageStatuses Where the reading of the usage of each installed agent is, shown next to it; [onUsageShown] turns it on or off.
  * @param environments The environments found in the folders of the settings.
  */
 @Composable
@@ -174,12 +186,15 @@ internal fun SettingsContent(
     fontFamilies: List<String>,
     shortcuts: ShortcutMap,
     onShortcuts: (ShortcutMap) -> Unit,
-    agents: Set<Agent>,
+    agents: Map<Agent, Path>,
     onAbout: () -> Unit,
     modifier: Modifier = Modifier,
     environments: EnvironmentListing = EnvironmentListing.EMPTY,
     environmentActions: EnvironmentActions = EnvironmentActions(),
     updates: UpdateControls = UpdateControls.NONE,
+    onDetectAgents: () -> Unit = {},
+    usageStatuses: Map<Agent, UsageStatus> = emptyMap(),
+    onUsageShown: (Agent, Boolean) -> Unit = { _, _ -> },
     overlay: @Composable () -> Unit = {},
 ) {
     val colors = Katty.colors
@@ -202,7 +217,7 @@ internal fun SettingsContent(
                             SettingsPage.APPEARANCE -> AppearancePage(settings, onChange, schemes, fontFamilies, onPickColorScheme = { picking = it })
                             SettingsPage.TERMINAL -> TerminalPage(settings, onChange)
                             SettingsPage.KEYBOARD -> KeyboardPage(settings, onChange)
-                            SettingsPage.AGENTS -> AgentsPage(settings, onChange, agents)
+                            SettingsPage.AGENTS -> AgentsPage(settings, onChange, agents, onDetectAgents, usageStatuses, onUsageShown)
                             SettingsPage.ENVIRONMENTS -> EnvironmentsPage(settings, onChange, environments, environmentActions, onCustomColor = { coloring = it })
                             SettingsPage.UPDATES -> UpdatesPage(settings, onChange, updates)
                             SettingsPage.SHORTCUTS -> Unit
@@ -447,7 +462,17 @@ private fun KeyboardPage(settings: Settings, onChange: ((Settings) -> Settings) 
 }
 
 @Composable
-private fun AgentsPage(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, agents: Set<Agent>) {
+private fun AgentsPage(
+    settings: Settings,
+    onChange: ((Settings) -> Settings) -> Unit,
+    agents: Map<Agent, Path>,
+    onDetect: () -> Unit,
+    usageStatuses: Map<Agent, UsageStatus>,
+    onUsageShown: (Agent, Boolean) -> Unit,
+) {
+    val latestOnDetect by rememberUpdatedState(onDetect)
+    // The programs are not watched: they are looked for again when the page is shown.
+    LaunchedEffect(Unit) { latestOnDetect() }
     Section("ATTENTION") {
         CheckSetting("Sound when an agent needs you", settings.attentionSound, { value -> onChange { it.copy(attentionSound = value) } }, Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
         Caption("Plays the alert sound of macOS when an agent that you are not looking at waits for you or fails.")
@@ -465,7 +490,81 @@ private fun AgentsPage(settings: Settings, onChange: ((Settings) -> Settings) ->
     }
     Separator()
     Section("AI COMMAND") {
-        AiCommandField(settings.aiCommand, aiAgents(agents)) { command -> onChange { it.copy(aiCommand = command) } }
+        AiCommandField(settings.aiCommand, aiAgents(agents.keys)) { command -> onChange { it.copy(aiCommand = command) } }
+    }
+    Separator()
+    Section("DETECTED AGENTS") {
+        DetectedAgentList(agents, usageStatuses, onUsageShown)
+    }
+}
+
+/**
+ * Every agent that KaTTY supports, in the order of the README's table, with where its program was found, or that it was not: the [agents] that
+ * were found in the `PATH` of the user's login shell. An installed one ends with where the reading of its usage is ([usageStatuses]), which a click
+ * turns on or off ([onUsageShown]) when KaTTY can read it.
+ */
+@Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun DetectedAgentList(agents: Map<Agent, Path>, usageStatuses: Map<Agent, UsageStatus>, onUsageShown: (Agent, Boolean) -> Unit) {
+    val colors = Katty.colors
+    Caption("${agents.size} of the ${Agent.entries.size} agents that KaTTY supports, looked for in the PATH of your login shell. One that you install appears when this page is shown again.")
+    Caption("The icon at the end says whether KaTTY reads the usage of an installed agent: hover it to know more, click it to turn the reading on or off.")
+    for (agent in Agent.entries) {
+        val path = agents[agent]
+        Row(
+            Modifier.padding(start = 8.dp, end = 8.dp).heightIn(min = 28.dp)
+                .semantics(mergeDescendants = true) { contentDescription = "${agent.displayName}: ${if (path != null) "Detected, ${homeAbbreviated(path.toString())}" else "Not found"}" },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // An agent that was not found is dimmed: what stands out is what is there.
+            AgentTile(agent.glyph(), Modifier.alpha(if (path != null) 1f else DISABLED_ICON_ALPHA), size = TileSize.LIST)
+            Text(agent.displayName, color = if (path != null) colors.text else colors.muted)
+            // Where it was found, else the program that was looked for; the path may be cut, and its tooltip has it whole.
+            val where = path?.let { homeAbbreviated(it.toString()) } ?: agent.executable
+            Box(Modifier.weight(1f)) {
+                Tooltip(tooltip = { Text(if (path != null) path.toString() else "${agent.executable} is in no folder of the PATH") }) {
+                    Text(where, color = colors.muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Text(if (path != null) "Detected" else "Not found", color = if (path != null) colors.done else colors.muted, fontSize = 12.sp)
+            // An agent that was not found has none, and the room of one: the columns stay aligned.
+            usageStatuses[agent]?.let { UsageStatusIcon(agent, it, onUsageShown) } ?: Spacer(Modifier.size(USAGE_STATUS_SIZE))
+        }
+    }
+}
+
+private val USAGE_STATUS_SIZE = 22.dp
+
+/**
+ * Where the reading of [agent]'s usage is ([status]), with a tooltip that says it in words: a click turns it on or off ([onUsageShown]), unless KaTTY
+ * cannot read it at all.
+ */
+@Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun UsageStatusIcon(agent: Agent, status: UsageStatus, onUsageShown: (Agent, Boolean) -> Unit) {
+    val colors = Katty.colors
+    val (icon, tint, text) = when (status) {
+        UsageStatus.On -> Triple(KattyIcons.UsageOn, colors.done, "Its usage is read every 2 minutes. Click to stop.")
+        UsageStatus.Off -> Triple(KattyIcons.UsageOff, colors.muted, "Its usage can be read. Click to read it.")
+        UsageStatus.Unsupported -> Triple(KattyIcons.UsageUnsupported, colors.muted, "KaTTY cannot read the usage of ${agent.displayName}.")
+        is UsageStatus.Failed -> Triple(KattyIcons.Warning, colors.err, "Its usage could not be read: ${status.reason}. Click to stop reading it.")
+    }
+    // Turning it on or off is the same setting as the usage panel's chooser.
+    val toggle = when (status) {
+        UsageStatus.Unsupported -> null
+        UsageStatus.Off -> { -> onUsageShown(agent, true) }
+        else -> { -> onUsageShown(agent, false) }
+    }
+    Tooltip(tooltip = { Text(text) }) {
+        Box(
+            Modifier.size(USAGE_STATUS_SIZE).clip(RoundedCornerShape(4.dp))
+                .then(if (toggle != null) Modifier.hoverHighlight().clickable(role = Role.Button, onClick = toggle) else Modifier)
+                .semantics { contentDescription = "Usage of ${agent.displayName}: $text" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, tint, size = 14.dp)
+        }
     }
 }
 

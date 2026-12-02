@@ -57,7 +57,7 @@ class OmpUsageSourceTest {
         val reading = runBlocking { source(runner).read(EnvironmentChange.NONE) }
 
         assertEquals(
-            UsageReading(Agent.OMP, emptyList(), listOf(UsageSpend("Today", 1.0), UsageSpend("7 days", 11.0), UsageSpend("This month", 111.0))),
+            UsageReading(Agent.OMP, emptyList(), listOf(UsageSpend("Today", 1.0), UsageSpend("This week", 1.0), UsageSpend("This month", 111.0))),
             reading,
         )
         // Its output is left alone: it has the last 24 hours and no other range. The command is run where no project is.
@@ -69,7 +69,7 @@ class OmpUsageSourceTest {
         fill()
 
         assertEquals(
-            UsageReading(Agent.OMP, emptyList(), listOf(UsageSpend("Today", 0.0), UsageSpend("7 days", 0.0), UsageSpend("This month", 0.0))),
+            UsageReading(Agent.OMP, emptyList(), listOf(UsageSpend("Today", 0.0), UsageSpend("This week", 0.0), UsageSpend("This month", 0.0))),
             runBlocking { source(Recorder(CommandResult(0, ""))).read(EnvironmentChange.NONE) },
         )
     }

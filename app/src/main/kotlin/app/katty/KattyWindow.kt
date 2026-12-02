@@ -42,6 +42,7 @@ import app.katty.screens.LocalGitChangesDisplay
 import app.katty.screens.OpenSessionsLine
 import app.katty.core.Agent
 import app.katty.core.AgentDetection
+import app.katty.core.usageStatus
 import app.katty.core.AgentStates
 import app.katty.core.AttentionItem
 import app.katty.core.KattyDirectories
@@ -308,6 +309,7 @@ internal fun KattyWindowContent(
     LaunchedEffect(usage, settings.usageShown, usageEnvironments) { usage.want(detectedAgents.filter { it.id in settings.usageShown }.toSet(), usageEnvironments) }
     val readings by usage.readings.collectAsState()
     val refreshingUsage by usage.refreshing.collectAsState()
+    val usageProblems by usage.problems.collectAsState()
     val setShown: (Agent, Boolean) -> Unit = { agent, on ->
         store.updateSettings { it.copy(usageShown = if (on) it.usageShown + agent.id else it.usageShown - agent.id) }
     }
@@ -766,7 +768,7 @@ internal fun KattyWindowContent(
                         fontFamilies = families,
                         shortcuts = shortcutMap,
                         onShortcuts = { changed -> store.updateSettings { it.copy(shortcuts = changed.overrides) } },
-                        agents = detected.keys,
+                        agents = detected,
                         onAbout = { openAbout() },
                         environments = environmentListing,
                         environmentActions = EnvironmentActions(
@@ -780,6 +782,9 @@ internal fun KattyWindowContent(
                             onApplyProjectFolder = controller::applyFolderEnvironment,
                         ),
                         updates = updates,
+                        onDetectAgents = { detectTick++ },
+                        usageStatuses = Agent.entries.mapNotNull { agent -> usageStatus(agent, agent in detected, settings.usageShown, usageProblems)?.let { agent to it } }.toMap(),
+                        onUsageShown = setShown,
                         overlay = { controller.environmentRestart?.takeIf { it.fromSettings }?.let { environmentRestartDialog(it) } },
                     )
                 }

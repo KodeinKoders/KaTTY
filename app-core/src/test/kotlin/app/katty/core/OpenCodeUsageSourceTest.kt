@@ -44,7 +44,7 @@ class OpenCodeUsageSourceTest {
         val reading = runBlocking { source().read(EnvironmentChange.NONE) }
 
         assertEquals(
-            UsageReading(Agent.OPENCODE, emptyList(), listOf(UsageSpend("Today", 1.0), UsageSpend("7 days", 11.0), UsageSpend("This month", 111.0))),
+            UsageReading(Agent.OPENCODE, emptyList(), listOf(UsageSpend("Today", 1.0), UsageSpend("This week", 1.0), UsageSpend("This month", 111.0))),
             reading,
         )
     }

@@ -93,6 +93,12 @@ object KattyIcons {
     val WindowMinimize = KattyIcon(listOf("M1.5 6h9"), grid = 12f, strokeWidth = 1f)
     val WindowMaximize = KattyIcon(listOf("M2 2h8v8H2z"), grid = 12f, strokeWidth = 1f)
     val WindowClose = KattyIcon(listOf("M2 2l8 8M10 2l-8 8"), grid = 12f, strokeWidth = 1f)
+
+    // Where the reading of an agent's usage is (the settings' list of the agents): read, could be, cannot be, failed.
+    val UsageOn = KattyIcon(listOf(circle(8f, 8f, 6f), "M5.4 8.3l1.8 1.8 3.4-3.8"))
+    val UsageOff = KattyIcon(listOf(circle(8f, 8f, 6f)))
+    val UsageUnsupported = KattyIcon(listOf(circle(8f, 8f, 6f), "M3.8 12.2l8.4-8.4"))
+    val Warning = KattyIcon(listOf("M8 2.3l6.2 11H1.8z", "M8 6.3v3.4"), listOf(circle(8f, 11.4f, .75f)))
 }
 
 /** Draws [icon] in [size], in [tint]. It has no description of its own: a button that holds it says what it does. */

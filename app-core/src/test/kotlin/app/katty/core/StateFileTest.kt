@@ -182,6 +182,14 @@ class StateFileTest {
         assertEquals(null, settings.colorScheme)
     }
 
+    // The second spend line was "7 days" and is "This week": a period that the user hid stays hidden under its new name.
+    @Test
+    fun aHiddenSevenDaysIsAHiddenWeek() {
+        path.writeText("""{"version": ${KattyState.VERSION}, "settings": {"usageHidden": ["opencode/7 days", "omp/Today", "claude/Week (Sonnet only)"]}}""")
+
+        assertEquals(setOf("opencode/This week", "omp/Today", "claude/Week (Sonnet only)"), file.load().settings.usageHidden)
+    }
+
     @Test
     fun theDefaultSchemeOfAnOlderFileWasNoChoiceAndTheDarkThemeGetsItsOwn() {
         // An older file always wrote the scheme, the default too.

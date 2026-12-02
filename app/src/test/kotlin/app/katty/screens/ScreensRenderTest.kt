@@ -81,7 +81,7 @@ class ScreensRenderTest {
             for (dark in listOf(false, true)) {
                 render("settings-environments-${if (dark) "dark" else "light"}", 900, 1400, dark = dark) {
                     SettingsContent(
-                        SettingsPage.ENVIRONMENTS, {}, settings, {}, emptyList(), emptyList(), app.katty.ShortcutMap.DEFAULT, {}, emptySet(), {},
+                        SettingsPage.ENVIRONMENTS, {}, settings, {}, emptyList(), emptyList(), app.katty.ShortcutMap.DEFAULT, {}, emptyMap(), {},
                         environments = listing, environmentActions = EnvironmentActions(projectsWithoutEnvironment = 2),
                     )
                 }

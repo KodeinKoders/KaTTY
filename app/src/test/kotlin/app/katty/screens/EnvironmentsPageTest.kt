@@ -63,7 +63,7 @@ class EnvironmentsPageTest {
                     fontFamilies = emptyList(),
                     shortcuts = ShortcutMap.DEFAULT,
                     onShortcuts = {},
-                    agents = emptySet(),
+                    agents = emptyMap(),
                     onAbout = {},
                     environments = listing,
                     environmentActions = EnvironmentActions(

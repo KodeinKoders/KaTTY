@@ -35,6 +35,15 @@ class UsageAccountsTest {
         assertEquals(listOf(listOf(null, "kodein", "koin")), accounts(Agent.CODEX, "koin", "kodein", null))
     }
 
+    // Copilot CLI's spend is in the database of its folder: an environment that moves it (COPILOT_HOME) is read on its own.
+    @Test
+    fun copilotIsReadForEachOfItsFolders() {
+        val copilot = mapOf("koin" to resolved("koin", mapOf("COPILOT_HOME" to "/home/romain/.copilot-koin")), "java" to resolved("java", mapOf("JAVA_HOME" to "/jdk")))
+        val accounts = usageAccounts(Agent.COPILOT, listOf("java", "koin", null), { name -> if (name == null) EnvironmentResolution.Standard else copilot.getValue(name) }, base)
+
+        assertEquals(listOf(listOf(null, "java"), listOf("koin")), accounts.map { it.environments })
+    }
+
     @Test
     fun anAgentWhoseUsageDoesNotDependOnTheAccountIsReadOnce() {
         assertEquals(listOf(listOf(null, "kodein", "koin")), accounts(Agent.OPENCODE, null, "kodein", "koin"))

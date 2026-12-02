@@ -12,6 +12,7 @@ import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -240,6 +241,37 @@ class UsageServiceTest {
         service.stop()
     }
 
+    // An agent fails when none of its accounts could be read, with the reasons that they gave; one that some were read for shows them.
+    @Test
+    fun anAgentFailsOnlyWhenNoneOfItsAccountsCouldBeRead() {
+        var koinWorks = false
+        val service = UsageService(
+            scope,
+            mapOf(
+                Agent.CLAUDE to UsageSource { environment ->
+                    when (environment.variables["CLAUDE_CONFIG_DIR"]) {
+                        "/koin" -> if (koinWorks) reading(Agent.CLAUDE, 3) else throw UsageProblem("not logged in")
+                        else -> null
+                    }
+                },
+            ),
+            60_000.milliseconds,
+            resolveAccounts,
+            base = { emptyMap() },
+        )
+
+        service.want(setOf(Agent.CLAUDE), listOf("koin", "kodein"))
+        await("claude is read") { service.problems.value[Agent.CLAUDE] != null }
+        // In the order of the accounts: kodein, then koin.
+        assertEquals("${UsageService.UNREADABLE}; not logged in", service.problems.value[Agent.CLAUDE])
+
+        koinWorks = true
+        runBlocking { service.refresh() }
+        assertEquals(emptyMap(), service.problems.value, "One account was read")
+        assertEquals(listOf(listOf("koin")), service.readings.value.getValue(Agent.CLAUDE).readings.map { it.environments })
+        service.stop()
+    }
+
     @Test
     fun withNoEnvironmentNothingIsRead() {
         val read = AtomicInteger()
@@ -402,7 +434,8 @@ class UsageServiceTest {
             },
         )
 
-        assertNull(source("1.1.10").read(EnvironmentChange.NONE))
+        // Too old to answer without a turn: not asked, and the settings say why.
+        assertEquals("Antigravity 1.1.11 or later is needed to read its usage", assertFailsWith<UsageProblem> { source("1.1.10").read(EnvironmentChange.NONE) }.message)
         assertEquals(listOf(listOf("/bin/agy", "--version")), seen)
         seen.clear()
         assertEquals(50, source("1.3.5").read(EnvironmentChange.NONE)!!.primary!!.percentUsed)
@@ -445,7 +478,56 @@ class UsageServiceTest {
     fun theSourcesAreOnlyForTheAgentsThatHaveACommandOrADatabase() {
         val detected = Agent.entries.associateWith { Path.of("/bin/${it.executable}") }
 
-        assertEquals(setOf(Agent.CLAUDE, Agent.CODEX, Agent.ANTIGRAVITY, Agent.OPENCODE, Agent.KILO, Agent.OMP), usageSources(detected, directory).keys)
+        assertEquals(setOf(Agent.CLAUDE, Agent.CODEX, Agent.ANTIGRAVITY, Agent.COPILOT, Agent.OPENCODE, Agent.KILO, Agent.OMP), usageSources(detected, directory).keys)
         assertEquals(emptySet(), usageSources(emptyMap(), directory).keys)
+    }
+
+    // What the settings say an agent's usage can be is what has a source: the two lists cannot drift apart.
+    @Test
+    fun theAgentsWhoseUsageIsReadAreTheOnesThatHaveASource() {
+        val detected = Agent.entries.associateWith { Path.of("/bin/${it.executable}") }
+
+        assertEquals(Agent.entries.filter { it.readsUsage }.toSet(), usageSources(detected, directory).keys)
+    }
+
+    @Test
+    fun whyAReadingFailedIsKeptUntilOneWorks() {
+        var works = false
+        val service = UsageService(
+            scope,
+            mapOf(
+                Agent.CLAUDE to UsageSource { if (works) reading(Agent.CLAUDE, 5) else throw UsageProblem("too old") },
+                Agent.CODEX to UsageSource { null },
+                Agent.ANTIGRAVITY to UsageSource { throw IllegalStateException("broken") },
+            ),
+            interval = 60_000.milliseconds,
+        )
+
+        service.want(setOf(Agent.CLAUDE, Agent.CODEX, Agent.ANTIGRAVITY))
+        await("the three are read") { service.problems.value.size == 3 }
+        assertEquals(
+            mapOf(Agent.CLAUDE to "too old", Agent.CODEX to UsageService.UNREADABLE, Agent.ANTIGRAVITY to UsageService.UNREADABLE),
+            service.problems.value,
+        )
+
+        works = true
+        runBlocking { service.refresh() }
+        assertEquals(setOf(Agent.CODEX, Agent.ANTIGRAVITY), service.problems.value.keys, "A reading that works takes the problem away")
+
+        service.want(setOf(Agent.CLAUDE))
+        assertEquals(emptyMap(), service.problems.value, "An agent that is no longer read has no problem")
+        service.stop()
+    }
+
+    @Test
+    fun theStatusOfAnAgentsUsage() {
+        val shown = setOf("claude", "codex")
+        val problems = mapOf(Agent.CODEX to "broken", Agent.OPENCODE to "broken")
+
+        assertEquals(null, usageStatus(Agent.CLAUDE, detected = false, shown, problems), "An agent that is not installed has none")
+        assertEquals(UsageStatus.Unsupported, usageStatus(Agent.JUNIE, detected = true, setOf("junie"), problems))
+        assertEquals(UsageStatus.On, usageStatus(Agent.CLAUDE, detected = true, shown, problems))
+        assertEquals(UsageStatus.Off, usageStatus(Agent.OPENCODE, detected = true, shown, problems), "Not shown, it is not read: an old problem does not count")
+        assertEquals(UsageStatus.Failed("broken"), usageStatus(Agent.CODEX, detected = true, shown, problems))
     }
 }

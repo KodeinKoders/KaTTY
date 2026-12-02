@@ -89,7 +89,7 @@ class UpdatesUiTest {
             KattyTheme(dark = false) {
                 SettingsContent(
                     page = SettingsPage.UPDATES, onPage = {}, settings = settings, onChange = { change -> settings = change(settings) },
-                    schemes = emptyList(), fontFamilies = emptyList(), shortcuts = ShortcutMap.DEFAULT, onShortcuts = {}, agents = emptySet(), onAbout = {},
+                    schemes = emptyList(), fontFamilies = emptyList(), shortcuts = ShortcutMap.DEFAULT, onShortcuts = {}, agents = emptyMap(), onAbout = {},
                     updates = controls,
                 )
             }
@@ -207,7 +207,7 @@ class UpdatesUiTest {
             val theme = if (dark) "dark" else "light"
             render("settings-updates-$theme", 1640, 1200, dark = dark) {
                 SettingsContent(
-                    SettingsPage.UPDATES, {}, settings, {}, emptyList(), emptyList(), ShortcutMap.DEFAULT, {}, emptySet(), {}, updates = controls,
+                    SettingsPage.UPDATES, {}, settings, {}, emptyList(), emptyList(), ShortcutMap.DEFAULT, {}, emptyMap(), {}, updates = controls,
                 )
             }
             render("titlebar-update-$theme", 1400, 90, dark = dark) {

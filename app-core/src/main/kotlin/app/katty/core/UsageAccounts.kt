@@ -15,6 +15,8 @@ import java.security.MessageDigest
 public fun accountVariables(agent: Agent): Set<String> = when (agent) {
     Agent.CLAUDE -> setOf("HOME", "CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL")
     Agent.CODEX -> setOf("HOME", "CODEX_HOME", "OPENAI_API_KEY")
+    // Its spend is in the database of its folder, which COPILOT_HOME moves: one reading for each folder.
+    Agent.COPILOT -> setOf("HOME", "COPILOT_HOME")
     Agent.ANTIGRAVITY, Agent.OMP -> setOf("HOME")
     else -> emptySet()
 }

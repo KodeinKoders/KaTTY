@@ -283,7 +283,7 @@ class UsagePanelTest {
     }
 
     private val spendReadings = mapOf(
-        Agent.OPENCODE to AgentUsage.of(UsageReading(Agent.OPENCODE, emptyList(), listOf(UsageSpend("Today", 1.5), UsageSpend("7 days", 12.0), UsageSpend("This month", 40.256)))),
+        Agent.OPENCODE to AgentUsage.of(UsageReading(Agent.OPENCODE, emptyList(), listOf(UsageSpend("Today", 1.5), UsageSpend("This week", 12.0), UsageSpend("This month", 40.256)))),
     )
 
     @Test
@@ -292,7 +292,7 @@ class UsagePanelTest {
 
         onNodeWithText("Today").assertExists()
         onNodeWithText("~$1.50").assertExists()
-        onNodeWithText("7 days").assertExists()
+        onNodeWithText("This week").assertExists()
         onNodeWithText("~$12.00").assertExists()
         onNodeWithText("This month").assertExists()
         onNodeWithText("~$40.26").assertExists()
@@ -311,7 +311,7 @@ class UsagePanelTest {
         }
 
         // Both say the same in their description.
-        assertEquals(2, onAllNodesWithContentDescription("Today: ~$1.50 spent; 7 days: ~$12.00 spent; This month: ~$40.26 spent").fetchSemanticsNodes().size)
+        assertEquals(2, onAllNodesWithContentDescription("Today: ~$1.50 spent; This week: ~$12.00 spent; This month: ~$40.26 spent").fetchSemanticsNodes().size)
         // Both draw today's amount; the compact one has the other two as well.
         assertEquals(2, onAllNodesWithText("~$1.50").fetchSemanticsNodes().size)
         onNodeWithText("~$12.00").assertExists()
