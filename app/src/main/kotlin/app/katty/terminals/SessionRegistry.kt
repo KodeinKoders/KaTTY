@@ -4,6 +4,7 @@ import androidx.compose.ui.focus.FocusRequester
 import app.katty.core.Agent
 import app.katty.core.CursorShape
 import app.katty.core.EnvironmentChange
+import app.katty.core.claudeConfigDirectory
 import app.katty.core.EnvironmentResolution
 import app.katty.core.Environments
 import app.katty.core.environmentOf
@@ -785,10 +786,7 @@ private const val RESTORE_GRACE_MS = 15_000L
 private fun shellName(): String = File(System.getenv("SHELL") ?: "/bin/zsh").name.ifEmpty { "shell" }
 
 /** The `CLAUDE_CONFIG_DIR` of a shell started with [change]: what it sets, else the application's unless it takes it out. */
-internal fun claudeConfigDir(change: EnvironmentChange): String? = change.variables[CLAUDE_CONFIG_DIR]
-    ?: System.getenv(CLAUDE_CONFIG_DIR)?.takeIf { CLAUDE_CONFIG_DIR !in change.unset && it.isNotEmpty() }
-
-private const val CLAUDE_CONFIG_DIR = "CLAUDE_CONFIG_DIR"
+internal fun claudeConfigDir(change: EnvironmentChange): String? = claudeConfigDirectory(change)
 
 /**
  * Where a shell starts: where the terminal last was, if that folder is still there, else the folder of its project, else (for [startShell])

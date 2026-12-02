@@ -379,6 +379,8 @@ class UsageServiceTest {
         val source = ClaudeUsageSource(
             Path.of("/bin/claude"), directory,
             runner = { command, _, _ -> seen += command; CommandResult(0, """{"result":"Current session: 26% used · resets 5:49am (Europe/Paris)"}""") },
+            // No file of Claude Code's: the text is read, and never the one of the machine the test runs on.
+            configFile = { directory.resolve(".claude.json") },
         )
 
         val reading = source.read(EnvironmentChange.NONE)!!
@@ -415,6 +417,52 @@ class UsageServiceTest {
         source.read(EnvironmentChange(mapOf("CLAUDE_CONFIG_DIR" to "perso"), emptySet()))
 
         assertEquals(listOf("kodein", "perso"), seen.map { it.variables.getValue("CLAUDE_CONFIG_DIR") })
+    }
+
+    // What `/usage` writes in `.claude.json` when it asks the server: the same limits as the text, as data.
+    private fun claudeConfig(fetchedAtMs: Long, account: String = "acc-1", loggedIn: String = "acc-1", percent: Int = 41) = """
+        {"numStartups": 3, "oauthAccount": {"accountUuid": "$loggedIn"},
+         "cachedUsageUtilization": {"fetchedAtMs": $fetchedAtMs, "accountUuid": "$account", "utilization": {"limits": [
+           {"kind": "session", "group": "session", "percent": $percent, "severity": "normal", "resets_at": "2026-12-02T18:50:00.947639+00:00", "scope": null}
+         ]}}}
+    """.trimIndent()
+
+    // The command brings the file up to date, as Claude Code does: the reading is the file's when it is this reading's, else the text's.
+    @Test
+    fun claudeIsReadFromTheFileThatItsCommandBringsUpToDate() = runBlocking {
+        val config = directory.resolve("claude-config/.claude.json")
+        Files.createDirectories(config.parent)
+        val now = 1_796_225_000_000L
+        var written: String? = null
+        val source = ClaudeUsageSource(
+            Path.of("/bin/claude"), directory,
+            runner = { _, _, _ -> written?.let { config.writeText(it) }; CommandResult(0, """{"result":"Current session: 26% used · resets 5:49am (Europe/Paris)"}""") },
+            configFile = { config }, clock = { now },
+        )
+
+        written = claudeConfig(fetchedAtMs = now + 4_000)
+        assertEquals(41, source.read(EnvironmentChange.NONE)!!.primary!!.percentUsed, "Written by the command")
+        assertEquals(java.time.Instant.parse("2026-12-02T18:50:00.947639Z"), source.read(EnvironmentChange.NONE)!!.primary!!.resetsAt)
+
+        written = claudeConfig(fetchedAtMs = now - 50_000)
+        assertEquals(41, source.read(EnvironmentChange.NONE)!!.primary!!.percentUsed, "Within the minute in which Claude Code answers from it")
+
+        written = claudeConfig(fetchedAtMs = now - 61_000)
+        assertEquals(26, source.read(EnvironmentChange.NONE)!!.primary!!.percentUsed, "An earlier reading's: the text")
+
+        written = claudeConfig(fetchedAtMs = now, account = "acc-2")
+        assertEquals(26, source.read(EnvironmentChange.NONE)!!.primary!!.percentUsed, "Another account's: the text")
+
+        written = claudeConfig(fetchedAtMs = now).take(40)
+        assertEquals(26, source.read(EnvironmentChange.NONE)!!.primary!!.percentUsed, "A file that is being written: the text")
+    }
+
+    @Test
+    fun theFileOfClaudeCodeIsInItsConfigDirectoryElseInTheHome() {
+        assertEquals(Path.of("/Users/me/.claude.json"), claudeConfigFile(EnvironmentChange.NONE, "/Users/me", inherited = null))
+        assertEquals(Path.of("/work/claude/.claude.json"), claudeConfigFile(EnvironmentChange(mapOf("CLAUDE_CONFIG_DIR" to "/work/claude"), emptySet()), "/Users/me", inherited = "/mine"))
+        assertEquals(Path.of("/mine/.claude.json"), claudeConfigFile(EnvironmentChange.NONE, "/Users/me", inherited = "/mine"))
+        assertEquals(Path.of("/Users/me/.claude.json"), claudeConfigFile(EnvironmentChange(emptyMap(), setOf("CLAUDE_CONFIG_DIR")), "/Users/me", inherited = "/mine"))
     }
 
     @Test

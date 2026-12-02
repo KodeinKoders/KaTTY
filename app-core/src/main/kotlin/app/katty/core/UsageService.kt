@@ -116,21 +116,55 @@ public object ProcessCommandRunner : CommandRunner {
     private const val OUTPUT_GRACE_MS = 500L
 }
 
-/** `claude -p /usage`: Claude Code prints its usage without a turn, as text, for the account that the environment it is run with chooses. */
+/**
+ * `claude -p /usage`: Claude Code prints its usage without a turn, as text, and keeps the same answer as data in its `.claude.json`
+ * ([UsageParsers.claudeCache]), which the command brings up to date. The text says which limits there are, and the file makes each exact
+ * ([UsageParsers.claudeWithKept]) when it is this reading's (fetched at most a minute before the command started: within a minute Claude Code
+ * answers from it without asking again) and for the account that is logged in.
+ *
+ * The account is the one that the environment it is run with chooses ([read]), whose `CLAUDE_CONFIG_DIR` also says where the file is.
+ *
+ * @param configFile Where Claude Code keeps its `.claude.json` for that environment.
+ */
 public class ClaudeUsageSource(
     private val executable: Path,
     private val directory: Path,
     private val runner: CommandRunner = ProcessCommandRunner,
+    private val configFile: (EnvironmentChange) -> Path = { claudeConfigFile(it) },
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : UsageSource {
     override suspend fun read(environment: EnvironmentChange): UsageReading? = withContext(Dispatchers.IO) {
-        runner.run(listOf(executable.toString(), "-p", "/usage", "--output-format", "json"), directory, TIMEOUT_MS, environment)
-            ?.takeIf { it.exitCode == 0 }?.let { UsageParsers.claude(it.output) }
+        val change = environment
+        val started = clock()
+        val result = runner.run(listOf(executable.toString(), "-p", "/usage", "--output-format", "json"), directory, TIMEOUT_MS, change)
+            ?.takeIf { it.exitCode == 0 } ?: return@withContext null
+        // Claude Code writes the file whole while it may be read: a file that is cut is not JSON, and the text is read instead.
+        val config = try {
+            Files.readString(configFile(change))
+        } catch (e: Exception) {
+            null
+        }
+        val kept = config?.let { UsageParsers.claudeCache(it, notBefore = started - CACHE_REUSE_MS) }
+        UsageParsers.claudeWithKept(UsageParsers.claude(result.output), kept)
     }
 
     private companion object {
         const val TIMEOUT_MS = 30_000L
+
+        // How long Claude Code answers `/usage` from what it kept, without asking the server or writing it again.
+        const val CACHE_REUSE_MS = 60_000L
     }
 }
+
+/** The `CLAUDE_CONFIG_DIR` of what is started with [change]: what it sets, else the application's ([inherited]) unless it takes it out. */
+public fun claudeConfigDirectory(change: EnvironmentChange, inherited: String? = System.getenv(CLAUDE_CONFIG_DIR)): String? =
+    change.variables[CLAUDE_CONFIG_DIR] ?: inherited?.takeIf { CLAUDE_CONFIG_DIR !in change.unset && it.isNotEmpty() }
+
+/** Claude Code's own `.claude.json` for [change]: in its `CLAUDE_CONFIG_DIR`, else in the home (not in `~/.claude`), as Claude Code looks for it. */
+public fun claudeConfigFile(change: EnvironmentChange, home: String = System.getProperty("user.home"), inherited: String? = System.getenv(CLAUDE_CONFIG_DIR)): Path =
+    Path.of(claudeConfigDirectory(change, inherited)?.trim()?.ifEmpty { null } ?: home, ".claude.json")
+
+private const val CLAUDE_CONFIG_DIR = "CLAUDE_CONFIG_DIR"
 
 /**
  * `agy -p /usage`: Antigravity prints its quota as JSON, and from version 1.1.11 without a turn: before that the command is a message to the

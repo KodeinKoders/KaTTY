@@ -130,4 +130,81 @@ class UsageTest {
         assertFalse(AntigravityUsageSource.isAtLeast("0.9.99", AntigravityUsageSource.MINIMUM))
         assertFalse(AntigravityUsageSource.isAtLeast("no version", AntigravityUsageSource.MINIMUM))
     }
+
+    // What a Claude Code 2.1.333 kept in `.claude.json` (`cachedUsageUtilization`) for the answer whose text is [claudeTextOfTheSameAnswer]: the
+    // limits, and some of the many other keys that it has, which are not read.
+    private val claudeConfig = """
+        {"oauthAccount": {"accountUuid": "acc-1", "billingType": "stripe_subscription"},
+         "cachedUsageUtilization": {"fetchedAtMs": 1796225750898, "accountUuid": "acc-1", "utilization": {
+           "five_hour": {"utilization": 6, "utilization_precise": 5.5, "resets_at": "2026-12-02T18:50:00.801078+00:00"},
+           "seven_day_opus": null, "tangelo": null,
+           "limits": [
+             {"kind": "session", "group": "session", "percent": 6, "severity": "normal", "resets_at": "2026-12-02T18:50:00.947639+00:00", "scope": null, "is_active": false, "percent_precise": 6},
+             {"kind": "weekly_all", "group": "weekly", "percent": 12, "severity": "normal", "resets_at": "2026-12-04T09:00:00.947661+00:00", "scope": null, "is_active": true, "percent_precise": 11.8},
+             {"kind": "weekly_scoped", "group": "weekly", "percent": 0, "severity": "normal", "resets_at": "2026-12-04T09:00:00+00:00", "scope": {"model": {"id": null, "display_name": "Fable"}, "surface": null}, "is_active": false, "percent_precise": 0}
+           ]}}}
+    """.trimIndent()
+
+    private val claudeTextOfTheSameAnswer = """{"result":"You are currently using your subscription to power your Claude Code usage\n\nCurrent session: 6% used · resets Dec 2 at 7:50pm (Europe/Paris)\nCurrent week (all models): 12% used · resets Dec 4 at 10am (Europe/Paris)\nCurrent week (Fable): 0% used · resets Dec 4 at 10am (Europe/Paris)\n"}"""
+
+    // The labels are the text's, which the limits that the user hides are kept by; the resets are the instants, where the text has minutes.
+    @Test
+    fun claudesKeptAnswerHasTheLimitsOfTheText() {
+        val kept = UsageParsers.claudeCache(claudeConfig, notBefore = 1_796_225_700_000)!!
+        val text = UsageParsers.claude(claudeTextOfTheSameAnswer, Instant.parse("2026-12-02T15:00:00Z"))!!
+
+        assertEquals(text.windows.map { it.label to it.percentUsed }, kept.windows.map { it.label to it.percentUsed })
+        assertEquals(listOf("Session", "Week (all models)", "Week (Fable)"), kept.windows.map { it.label })
+        assertEquals(
+            listOf(Instant.parse("2026-12-02T18:50:00.947639Z"), Instant.parse("2026-12-04T09:00:00.947661Z"), Instant.parse("2026-12-04T09:00:00Z")),
+            kept.windows.map { it.resetsAt },
+        )
+        assertEquals(text.windows.map { it.resetsAt!!.epochSecond / 60 }, kept.windows.map { it.resetsAt!!.epochSecond / 60 })
+    }
+
+    @Test
+    fun claudesKeptAnswerIsNotReadWhenItIsNotThisReadingsOrNotAsExpected() {
+        assertNull(UsageParsers.claudeCache(claudeConfig, notBefore = 1_796_225_750_899), "Fetched before the reading")
+        assertNull(UsageParsers.claudeCache(claudeConfig.replace("\"accountUuid\": \"acc-1\", \"billingType", "\"accountUuid\": \"acc-2\", \"billingType"), 0), "Another account is logged in")
+        assertNull(UsageParsers.claudeCache(claudeConfig.take(200), 0), "A file that is being written")
+        assertNull(UsageParsers.claudeCache("""{"oauthAccount": {"accountUuid": "acc-1"}}""", 0), "Nothing kept")
+        assertNull(UsageParsers.claudeCache("""{"oauthAccount": {"accountUuid": "acc-1"}, "cachedUsageUtilization": {"fetchedAtMs": 1, "accountUuid": "acc-1", "utilization": {"limits": []}}}""", 0), "No limit")
+    }
+
+    // A limit whose label cannot be made as the text says it is left out of what the file gives: the text has it.
+    @Test
+    fun aLimitOfANewKindIsLeftOutOfTheKeptAnswer() {
+        val labels = { config: String -> UsageParsers.claudeCache(config, 0)!!.windows.map { it.label } }
+
+        assertEquals(listOf("Session", "Week (Fable)"), labels(claudeConfig.replace("\"weekly_all\"", "\"weekly_new_kind\"")))
+        assertEquals(listOf("Session", "Week (all models)"), labels(claudeConfig.replace("\"surface\": null", "\"surface\": {\"display_name\": \"Claude Code\"}")))
+    }
+
+    // The text says which limits there are, as it always did: a limit that Anthropic adds is shown with no change, the file only makes each exact.
+    @Test
+    fun theTextSaysWhichLimitsThereAreAndTheFileMakesThemExact() {
+        val now = Instant.parse("2026-12-02T15:00:00Z")
+        val text = UsageParsers.claude(
+            claudeTextOfTheSameAnswer.replace("""\n"}""", """\nCurrent month (new): 3% used · resets Jan 1 at 1am (Europe/Paris)\n"}"""), now,
+        )!!
+        val kept = UsageParsers.claudeCache(claudeConfig.replace("\"weekly_scoped\"", "\"weekly_new_kind\""), 0)!!
+
+        val reading = UsageParsers.claudeWithKept(text, kept)!!
+
+        assertEquals(listOf("Session", "Week (all models)", "Week (Fable)", "Month (new)"), reading.windows.map { it.label })
+        assertEquals(Instant.parse("2026-12-02T18:50:00.947639Z"), reading.windows[0].resetsAt, "Made exact by the file")
+        assertEquals(text.windows[2], reading.windows[2], "Only in the text: as it says it")
+        assertEquals(text.windows[3], reading.windows[3], "A new kind: as the text says it")
+        assertEquals(kept, UsageParsers.claudeWithKept(null, kept), "The file alone when the text cannot be read")
+        assertEquals(text, UsageParsers.claudeWithKept(text, null))
+    }
+
+    // A limit that only the file has is not shown: what is shown is what `/usage` says.
+    @Test
+    fun aLimitThatOnlyTheFileHasIsNotShown() {
+        val text = UsageParsers.claude("""{"result":"Current session: 6% used · resets Dec 2 at 7:50pm (Europe/Paris)"}""", Instant.parse("2026-12-02T15:00:00Z"))
+        val kept = UsageParsers.claudeCache(claudeConfig, 0)
+
+        assertEquals(listOf("Session"), UsageParsers.claudeWithKept(text, kept)!!.windows.map { it.label })
+    }
 }

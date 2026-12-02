@@ -68,6 +68,66 @@ public object UsageParsers {
     }
 
     /**
+     * The same answer as [claude], from where Claude Code keeps it: `cachedUsageUtilization` of its `.claude.json` ([config], the whole file), which
+     * `/usage` writes when it asks the server (at most once a minute: within the minute it answers from it). It has the limits as data
+     * (`limits`: `kind`, `percent`, `resets_at` as an instant with its offset), where the text has them for people, with no year and sometimes no day.
+     *
+     * `null` for an answer that was fetched before [notBefore] (in milliseconds since the epoch: one of an earlier reading), for another account than
+     * the one that is logged in (`oauthAccount`, which Claude Code compares too), and for a file that is not what is expected. The labels are the
+     * text's (`Session`, `Week (all models)`, `Week (Fable)`), which the limits that the user hides are kept by; a limit whose label is not known
+     * (another kind, a scope of a surface) is left out: the text has it ([claudeWithKept]).
+     */
+    public fun claudeCache(config: String, notBefore: Long): UsageReading? {
+        val root = try {
+            JSON.parseToJsonElement(config) as? JsonObject
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        val cache = root["cachedUsageUtilization"] as? JsonObject ?: return null
+        val fetchedAt = (cache["fetchedAtMs"] as? JsonPrimitive)?.doubleOrNull ?: return null
+        if (fetchedAt < notBefore) return null
+        val account = (cache["accountUuid"] as? JsonPrimitive)?.contentOrNull
+        val loggedIn = ((root["oauthAccount"] as? JsonObject)?.get("accountUuid") as? JsonPrimitive)?.contentOrNull
+        if (account == null || account != loggedIn) return null
+        val limits = ((cache["utilization"] as? JsonObject)?.get("limits") as? JsonArray) ?: return null
+        val windows = limits.mapNotNull { element ->
+            val limit = element as? JsonObject ?: return@mapNotNull null
+            val label = claudeLimitLabel(limit) ?: return@mapNotNull null
+            val percent = (limit["percent"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+            val reset = (limit["resets_at"] as? JsonPrimitive)?.contentOrNull?.let {
+                runCatching { java.time.OffsetDateTime.parse(it).toInstant() }.getOrNull() ?: return@mapNotNull null
+            }
+            UsageWindow(label, percent.roundToInt().coerceIn(0, 100), reset)
+        }
+        return windows.takeIf { it.isNotEmpty() }?.let { UsageReading(Agent.CLAUDE, it) }
+    }
+
+    /**
+     * Claude Code's limits, as the [text] of `/usage` lists them, each made exact by the same limit that it [kept] in its file ([claudeCache]): its
+     * reset is an instant, where the text has minutes and no year. **The text says which limits there are**: one that only it has (a new kind, which
+     * [claudeCache] has no label for) stays as it says it, so that a limit that Anthropic adds is shown with no change here, as Fable's was; one that
+     * only the file has is not shown. The file alone is the reading only when the text cannot be read.
+     */
+    public fun claudeWithKept(text: UsageReading?, kept: UsageReading?): UsageReading? = when {
+        text == null -> kept
+        kept == null -> text
+        else -> text.copy(windows = text.windows.map { window -> kept.windows.firstOrNull { it.label == window.label } ?: window })
+    }
+
+    // The label that the text of `/usage` gives a limit (`Current session` is `Session`), `null` for one whose label is not known.
+    private fun claudeLimitLabel(limit: JsonObject): String? {
+        val scope = limit["scope"] as? JsonObject
+        val model = ((scope?.get("model") as? JsonObject)?.get("display_name") as? JsonPrimitive)?.contentOrNull
+        val surface = scope?.get("surface")?.takeIf { it !is kotlinx.serialization.json.JsonNull }
+        return when ((limit["kind"] as? JsonPrimitive)?.contentOrNull) {
+            "session" -> "Session".takeIf { scope == null }
+            "weekly_all" -> "Week (all models)".takeIf { scope == null }
+            "weekly_scoped" -> model?.takeIf { surface == null }?.let { "Week ($it)" }
+            else -> null
+        }
+    }
+
+    /**
      * `Oct 15 at 5:49am (Europe/Paris)`, or `5:49am (Europe/Paris)` for the next time the clock says so. `null` for a text that is neither.
      */
     internal fun parseReset(text: String, now: Instant): Instant? {
