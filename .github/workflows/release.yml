@@ -142,6 +142,13 @@ jobs:
             arch: arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
+    # What signs: Azure trusts the jobs of this environment of this repository (a federated credential of its application), and the environment
+    # only lets tags v* and main in, so a run of another branch fails here.
+    environment: release
+    permissions:
+      contents: read
+      # The token of GitHub that the job gives Azure for one of its own.
+      id-token: write
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -158,12 +165,13 @@ jobs:
           java-version: 25
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
-      - name: Package
-        run: ./gradlew --stacktrace :app:packageMsi
+      # The application before it is signed: the step that signs then only signs and packages, in minutes, with a token of Azure that is fresh.
+      - name: Build the application
+        run: ./gradlew --stacktrace :app:createDistributable
         shell: bash
-      # A Gradle that runs on an x64 JDK of the ARM64 machine (emulated) would build all of it for x64: the runtime that the installer has (jlink's,
-      # from the JDK that also gives jpackage's launcher) and libghostty-vt must be for the processor that the installer is named after. packageMsi
-      # packages that runtime and the jars, not the folder of createDistributable. The processor is the Machine field of their PE header.
+      # A Gradle that runs on an x64 JDK of the ARM64 machine (emulated) would build all of it for x64: the runtime of the application (jlink's, from
+      # the JDK that also gives jpackage's launcher), its launcher and libghostty-vt must be for the processor that the installer is named after.
+      # The processor is the Machine field of their PE header.
       - name: Check the processor of the application
         env:
           ARCH: ${{ matrix.arch }}
@@ -177,7 +185,7 @@ jobs:
               *) echo unknown ;;
             esac
           }
-          files=(app/build/compose/tmp/main/runtime/bin/server/jvm.dll ghostty-vt/build/generated/native/app/katty/ghostty/native/windows-*/libghostty-vt.dll)
+          files=(app/build/compose/binaries/main/app/KaTTY/KaTTY.exe app/build/compose/binaries/main/app/KaTTY/runtime/bin/server/jvm.dll ghostty-vt/build/generated/native/app/katty/ghostty/native/windows-*/libghostty-vt.dll)
           for file in "${files[@]}"; do
             if [[ ! -f "$file" ]]; then
               echo "::error::$file is missing: the build does not put it where it did"
@@ -191,6 +199,63 @@ jobs:
             fi
           done
         shell: bash
+      # Signs the application with Azure Artifact Signing, packages it and signs the installer (signMsi, with jsign: see app/build.gradle.kts). The
+      # token of Azure comes from the one of GitHub (OpenID Connect, no secret), exchanged for one that may only sign, and is only in this step.
+      - name: Sign and package
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $github = Invoke-RestMethod -Headers @{ Authorization = "bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" } `
+            -Uri "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange"
+          Write-Output "::add-mask::$($github.value)"
+          $azure = Invoke-RestMethod -Method Post -Uri "https://login.microsoftonline.com/$env:AZURE_TENANT_ID/oauth2/v2.0/token" -Body @{
+            client_id = $env:AZURE_CLIENT_ID
+            scope = 'https://codesigning.azure.net/.default'
+            grant_type = 'client_credentials'
+            client_assertion_type = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
+            client_assertion = $github.value
+          }
+          Write-Output "::add-mask::$($azure.access_token)"
+          $env:KATTY_WINDOWS_SIGNING_PASSWORD = $azure.access_token
+          # jsign takes the host of the endpoint.
+          $endpoint = ([Uri]$env:AZURE_SIGNING_ENDPOINT).Host
+          ./gradlew.bat --stacktrace :app:signMsi "-Pkatty.windows.signing.keystore=$endpoint" "-Pkatty.windows.signing.alias=$env:AZURE_SIGNING_ACCOUNT/$env:AZURE_SIGNING_PROFILE"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        shell: pwsh
+      # What Windows says of the signatures, from the installer itself: every executable and library that it installs has a valid signature (KODEIN's
+      # on what had none, Microsoft's or JetBrains' on the rest), and the installer, the launcher and libghostty-vt in its jar, which are always
+      # Kodein's own, are KODEIN's and timestamped.
+      - name: Check the signatures
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Check($file, [switch]$Kodein) {
+            $signature = Get-AuthenticodeSignature -FilePath $file
+            $signer = if ($signature.SignerCertificate) { $signature.SignerCertificate.Subject } else { '' }
+            Write-Output "$($signature.Status) $file $signer"
+            if ($signature.Status -ne 'Valid') { Write-Output "::error::$file is not signed validly: $($signature.Status)"; exit 1 }
+            if ($Kodein -and ($signer -notmatch '^CN=KODEIN,' -or -not $signature.TimeStamperCertificate)) {
+              Write-Output "::error::$file is not signed by KODEIN with a timestamp: $signer"; exit 1
+            }
+          }
+          $msi = (Get-ChildItem app/build/compose/binaries/main/msi/KaTTY-*.msi).FullName
+          Check $msi -Kodein
+          $installed = Join-Path $env:RUNNER_TEMP installed
+          $extraction = Start-Process msiexec.exe -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$installed`"" -Wait -PassThru
+          if ($extraction.ExitCode -ne 0) { Write-Output "::error::The installer could not be extracted: $($extraction.ExitCode)"; exit 1 }
+          $application = Join-Path $installed KaTTY
+          Check (Join-Path $application KaTTY.exe) -Kodein
+          Get-ChildItem -Recurse -File $application | Where-Object { $_.Extension -in '.exe', '.dll' } | ForEach-Object { Check $_.FullName }
+          $jar = (Get-ChildItem (Join-Path $application 'app/ghostty-vt-*.jar')).FullName
+          $native = Join-Path $env:RUNNER_TEMP native
+          New-Item -ItemType Directory $native | Out-Null
+          tar.exe -xf $jar -C $native app/katty/ghostty/native
+          Get-ChildItem -Recurse -File $native -Filter *.dll | ForEach-Object { Check $_.FullName -Kodein }
+        shell: pwsh
       # Both machines make KaTTY-<version>.msi: the name says the processor, in a folder of their own so that the artifact has them at its root.
       - name: Keep the installer
         env:
