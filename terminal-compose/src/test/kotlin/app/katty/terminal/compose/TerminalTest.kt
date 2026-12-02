@@ -431,7 +431,10 @@ class TerminalTest {
     fun aClickOnTheNameOfAWebPageOpensItInTheBrowserAndNotInTheEditor() {
         val file = kotlin.io.path.createTempFile("katty-link", ".html").toRealPath()
         try {
-            val (scene, _) = terminalScene("printf 'see $file:3 now\r\n'; sleep 30", editor = true) { it.text(0).startsWith("see /") }
+            val (scene, _) = terminalScene("printf 'see %s:3 now\r\n' '$file'; sleep 30", editor = true) { f ->
+                // A path of Windows is long enough to go on onto the next row, where the link is still found whole.
+                f.text(0).startsWith("see ") && f.rows.indices.joinToString("") { f.text(it) }.contains(":3 now")
+            }
 
             scene.linkClick(at(5.5f, 0.5f))
             scene.renderUntil("the page to be opened") { opened.isNotEmpty() }

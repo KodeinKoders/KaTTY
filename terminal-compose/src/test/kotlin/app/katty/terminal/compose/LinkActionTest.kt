@@ -46,7 +46,7 @@ class LinkActionTest {
         val short = file("old.HTM")
 
         assertEquals(LinkAction.BrowsePage(page), linkAction(page.toURI().toString()))
-        assertEquals(LinkAction.BrowsePage(short), linkAction("file://localhost${short.path}"))
+        assertEquals(LinkAction.BrowsePage(short), linkAction("file://localhost${addressPath(short)}"))
     }
 
     @Test
