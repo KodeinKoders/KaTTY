@@ -216,6 +216,7 @@ internal open class MsiVerifier(
         // The path is in KATTY_MSI, not in the script: nothing of it is read as PowerShell.
         val READ_MSI = """
             ${'$'}ErrorActionPreference = 'Stop'
+            ${'$'}ProgressPreference = 'SilentlyContinue'
             ${'$'}signature = Get-AuthenticodeSignature -LiteralPath ${'$'}env:KATTY_MSI
             "status=${'$'}(${'$'}signature.Status)"
             "signer=${'$'}(if (${'$'}signature.SignerCertificate) { ${'$'}signature.SignerCertificate.Subject })"
@@ -263,6 +264,8 @@ internal fun startWindowsFinisher(finish: WindowsFinish, msiexec: String = Path.
 }
 
 private val FINISH_WINDOWS = """
+    # Windows PowerShell writes its progress ("Preparing modules for first use") as CLIXML to an output that is not a console: the log.
+    ${'$'}ProgressPreference = 'SilentlyContinue'
     ${'$'}folder = ${'$'}env:KATTY_FOLDER.TrimEnd('\') + '\'
     function Running { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { ${'$'}_.Path -and ${'$'}_.Path.StartsWith(${'$'}folder, [StringComparison]::OrdinalIgnoreCase) }) }
     "${'$'}(Get-Date -Format o) Installing KaTTY ${'$'}env:KATTY_VERSION once nothing runs from ${'$'}folder"
