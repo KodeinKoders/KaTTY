@@ -43,7 +43,7 @@ val uncommitted = providers.of(UncommittedChanges::class) {}
 
 allprojects {
     group = "app.katty"
-    version = "1.0.${commitsBefore.get() + if (uncommitted.get()) 1 else 0}"
+    version = "1.1.${commitsBefore.get() + if (uncommitted.get()) 1 else 0}"
 }
 
 komple {
