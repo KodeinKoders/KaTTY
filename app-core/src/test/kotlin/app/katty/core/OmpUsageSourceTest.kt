@@ -62,6 +62,8 @@ class OmpUsageSourceTest {
         )
         // Its output is left alone: it has the last 24 hours and no other range. The command is run where no project is.
         assertEquals(listOf(listOf(executable.toString(), "stats", "-j") to directory), runner.commands)
+        // The window of the last days that the user turned on: from 2026-10-14 at midnight, after the others.
+        assertEquals(UsageSpend("Last 7 days", 11.0), runBlocking { source(runner).read(EnvironmentChange.NONE, SpendOptions(lastDays = 7)) }!!.spend.last())
     }
 
     @Test

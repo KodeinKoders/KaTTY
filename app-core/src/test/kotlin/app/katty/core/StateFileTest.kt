@@ -190,6 +190,36 @@ class StateFileTest {
         assertEquals(setOf("opencode/This week", "omp/Today", "claude/Week (Sonnet only)"), file.load().settings.usageHidden)
     }
 
+    // The window of the last days is not called "7 days": what the user hid of it is not taken for the week of an older file.
+    @Test
+    fun aHiddenWindowOfTheLastDaysStaysWhatItIs() {
+        val hidden = usageKey(Agent.OPENCODE, lastDaysLabel(Settings.DEFAULT_SPEND_DAYS))
+        path.writeText("""{"version": ${KattyState.VERSION}, "settings": {"usageHidden": ["$hidden"]}}""")
+
+        assertEquals(setOf(hidden), file.load().settings.usageHidden)
+    }
+
+    // Off by default, 7 days once it is turned on, and kept to what can be read whatever the file says.
+    @Test
+    fun theSpendWindowIsOffByDefaultAndItsDaysAreKeptInRange() {
+        assertEquals(null, Settings().effectiveSpendDays)
+        assertEquals(7, Settings(spendLastDays = true).effectiveSpendDays)
+        assertEquals(Settings.MIN_SPEND_DAYS, Settings(spendLastDays = true, spendDays = 0).effectiveSpendDays)
+        assertEquals(Settings.MAX_SPEND_DAYS, Settings(spendLastDays = true, spendDays = 10_000).effectiveSpendDays)
+        path.writeText("""{"version": ${KattyState.VERSION}, "settings": {"spendLastDays": true, "spendDays": 30}}""")
+        assertEquals(30, file.load().settings.effectiveSpendDays)
+    }
+
+    // Midnight by default, an hour of the day whatever the file says.
+    @Test
+    fun theHourADayStartsAtIsMidnightByDefaultAndAnHourOfTheDay() {
+        assertEquals(0, Settings().effectiveDayStartHour)
+        assertEquals(0, Settings(dayStartHour = -3).effectiveDayStartHour)
+        assertEquals(23, Settings(dayStartHour = 30).effectiveDayStartHour)
+        path.writeText("""{"version": ${KattyState.VERSION}, "settings": {"dayStartHour": 4}}""")
+        assertEquals(4, file.load().settings.effectiveDayStartHour)
+    }
+
     @Test
     fun theDefaultSchemeOfAnOlderFileWasNoChoiceAndTheDarkThemeGetsItsOwn() {
         // An older file always wrote the scheme, the default too.

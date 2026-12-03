@@ -60,6 +60,39 @@ class UsageServiceTest {
         service.stop()
     }
 
+    // What the user sets of the spend lines (the window of the last days, the hour a day starts at) reaches the source, each change reads again,
+    // and turning the window off takes its line off what was read, at once.
+    @Test
+    fun theSpendOptionsAreGivenToTheSourcesAndChangingThemReadsAgain() {
+        val asked = java.util.concurrent.CopyOnWriteArrayList<SpendOptions>()
+        val source = object : UsageSource {
+            override suspend fun read(environment: EnvironmentChange): UsageReading? = read(environment, SpendOptions.NONE)
+
+            override suspend fun read(environment: EnvironmentChange, options: SpendOptions): UsageReading {
+                asked += options
+                // The fourth reading is slow: what was read stays meanwhile.
+                if (asked.size > 3) kotlinx.coroutines.delay(60_000)
+                return UsageReading(Agent.COPILOT, emptyList(), spendPeriodLabels(options.lastDays).map { UsageSpend(it, 1.0) })
+            }
+        }
+        val service = UsageService(scope, mapOf(Agent.COPILOT to source), interval = 60_000.milliseconds)
+        fun labels() = service.readings.value[Agent.COPILOT]?.readings?.single()?.reading?.spend?.map { it.label }
+
+        service.want(setOf(Agent.COPILOT))
+        await("read without the window") { labels() == listOf("Today", "This week", "This month") }
+        service.want(setOf(Agent.COPILOT), spend = SpendOptions(lastDays = 7))
+        await("read again with it") { labels() == listOf("Today", "This week", "This month", "Last 7 days") }
+        service.want(setOf(Agent.COPILOT), spend = SpendOptions(lastDays = 7, dayStartHour = 4))
+        await("read again from 4 h") { asked.size == 3 }
+        assertEquals(listOf(SpendOptions.NONE, SpendOptions(7, 0), SpendOptions(7, 4)), asked.toList())
+
+        service.want(setOf(Agent.COPILOT), spend = SpendOptions(dayStartHour = 4))
+        assertEquals(listOf("Today", "This week", "This month"), labels(), "Its line goes before the next reading ends")
+        await("read again") { asked.size == 4 }
+        assertEquals(SpendOptions(dayStartHour = 4), asked.last())
+        service.stop()
+    }
+
     @Test
     fun anAgentWithoutASourceHasNoMeter() {
         val service = UsageService(scope, mapOf(Agent.CLAUDE to UsageSource { reading(Agent.CLAUDE, 1) }), interval = 60_000.milliseconds)

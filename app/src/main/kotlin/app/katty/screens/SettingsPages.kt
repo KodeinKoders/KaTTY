@@ -514,6 +514,7 @@ private fun AgentsPage(
             enabled = settings.showUsage,
         )
         Caption("The window is for another screen. Closing it puts the usage back in the panel.")
+        SpendWindowSetting(settings, onChange)
     }
     Separator()
     Section("AI COMMAND") {
@@ -524,6 +525,42 @@ private fun AgentsPage(
         DetectedAgentList(agents, usageStatuses, onUsageShown)
     }
 }
+
+/**
+ * The periods of the spend lines: when a day starts for them, and whether the agents that count what they spent (and have no allowance to meter)
+ * also say it over the last days, and how many. The window is off by default; its days are kept while it is off, and their stepper is dimmed then.
+ */
+@Composable
+private fun SpendWindowSetting(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
+    val hour = settings.effectiveDayStartHour
+    Stepper(
+        "Day starts at", formatHour(hour), "hour a day starts at",
+        { onChange { it.copy(dayStartHour = hour - 1) } }, { onChange { it.copy(dayStartHour = hour + 1) } },
+        canDecrease = hour > 0, canIncrease = hour < 23,
+    )
+    Caption(
+        "When today, this week, this month and the last days start for the spend lines. With 04:00, Tuesday at 01:02 still counts as Monday: " +
+            "for when you work past midnight.",
+    )
+    val on = settings.spendLastDays
+    val days = settings.spendDays.coerceIn(Settings.MIN_SPEND_DAYS, Settings.MAX_SPEND_DAYS)
+    CheckSetting("Spend over the last days", on, { value -> onChange { it.copy(spendLastDays = value) } }, Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+    Stepper(
+        "Days", days.toString(), "days of the spend window",
+        { onChange { it.copy(spendDays = days - 1) } }, { onChange { it.copy(spendDays = days + 1) } },
+        canDecrease = on && days > Settings.MIN_SPEND_DAYS, canIncrease = on && days < Settings.MAX_SPEND_DAYS,
+    )
+    Caption(
+        "For the agents that count what they spend rather than a share of an allowance (OpenCode, Kilo Code, Oh My Pi, Copilot CLI): " +
+            "one more line, what they spent over the last ${formatDays(days)}, today included.",
+    )
+}
+
+/** The hour a day starts at as its stepper says it: `04:00`. */
+internal fun formatHour(hour: Int): String = "%02d:00".format(hour)
+
+/** The days of the spend window as its caption says them: `7 days`. */
+internal fun formatDays(days: Int): String = "$days days"
 
 /**
  * Every agent that KaTTY supports, in the order of the README's table, with where its program was found, or that it was not: the [agents] that

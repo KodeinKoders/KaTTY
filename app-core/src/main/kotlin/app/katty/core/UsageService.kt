@@ -48,6 +48,25 @@ public fun interface UsageSource {
      * that reads a database, the same for every environment, leaves it alone.
      */
     public suspend fun read(environment: EnvironmentChange): UsageReading?
+
+    /**
+     * The reading, with the periods that an agent that counts what it spent says it over as the user set them ([options]: when a day starts, and the
+     * window of the last days; see [spendPeriods]). A source that does not override it reads as [read] does: one with allowances has no period.
+     */
+    public suspend fun read(environment: EnvironmentChange, options: SpendOptions): UsageReading? = read(environment)
+}
+
+/**
+ * How the user wants the periods of the spend lines ([spendPeriods]).
+ *
+ * @param lastDays The days of the window of the last days ([Settings.effectiveSpendDays]), `null` for none.
+ * @param dayStartHour The hour, from 0 to 23, at which a day starts ([Settings.effectiveDayStartHour]): before it, it is still the day before.
+ */
+public data class SpendOptions(val lastDays: Int? = null, val dayStartHour: Int = 0) {
+    public companion object {
+        /** Midnight, and no window. */
+        public val NONE: SpendOptions = SpendOptions()
+    }
 }
 
 /**
@@ -303,23 +322,32 @@ public class UsageService(
 
     private var wanted: Set<Agent> = emptySet()
     private var environments: List<String?> = listOf(null)
+    private var spendOptions: SpendOptions = SpendOptions.NONE
     private var loop: Job? = null
     private val reading = Mutex()
 
     /**
      * Reads [agents] now and from then on, for the accounts of [environments] (`null` is Standard; none, and nothing is read). Agents that are no
      * longer wanted lose their reading, and so do the accounts that no environment leads to any more.
+     *
+     * @param spend How the agents that count what they spent say it ([spendPeriods]): when a day starts, and the window of the last days. A change
+     * reads them again, and takes the period that is no longer asked for off what was read.
      */
     @Synchronized
-    public fun want(agents: Set<Agent>, environments: List<String?> = listOf(null)) {
+    public fun want(agents: Set<Agent>, environments: List<String?> = listOf(null), spend: SpendOptions = SpendOptions.NONE) {
         val relevant = if (environments.isEmpty()) emptySet() else agents.filter { it in sources }.toSet()
-        if (relevant == wanted && environments == this.environments && loop != null) return
+        if (relevant == wanted && environments == this.environments && spend == spendOptions && loop != null) return
         wanted = relevant
         this.environments = environments
+        spendOptions = spend
+        val periods = spendPeriodLabels(spend.lastDays)
         mutableReadings.value = mutableReadings.value.mapNotNull { (agent, usage) ->
             if (agent !in relevant) return@mapNotNull null
             // What stays is what was read for the accounts that are still asked for, with the names of the environments that lead to them now.
-            val accounts = accountsOf(agent).map { account -> AccountUsage(account.key, account.environments, usage.accounts.firstOrNull { it.key == account.key }?.reading) }
+            val accounts = accountsOf(agent).map { account ->
+                val reading = usage.accounts.firstOrNull { it.key == account.key }?.reading
+                AccountUsage(account.key, account.environments, reading?.copy(spend = reading.spend.filter { it.label in periods }))
+            }
             if (accounts.none { it.reading != null }) null else agent to AgentUsage(accounts)
         }.toMap()
         mutableProblems.value = mutableProblems.value.filterKeys { it in relevant }
@@ -369,7 +397,7 @@ public class UsageService(
             val problems = mutableListOf<String>()
             val accounts = accountsOf(agent).map { account ->
                 val reading = try {
-                    source.read(account.change).also { if (it == null) problems += UNREADABLE }
+                    source.read(account.change, spendOptions).also { if (it == null) problems += UNREADABLE }
                 } catch (e: CancellationException) {
                     // The readings were started again (what is wanted changed): this one is not a failure, and what was read stays.
                     throw e
@@ -407,21 +435,40 @@ public class UsageService(
 }
 
 /**
- * The periods that an agent with no allowance says what it spent over, each with when it starts, in milliseconds since the epoch: today, this week
- * (from Monday, whatever the locale) and this month, each from midnight as it is in [zone], and each up to [now]. The labels are what [UsageSpend]
- * shows, and what the periods that the user hides are kept by ([usageKey]).
+ * The periods that an agent with no allowance says what it spent over, each with when it starts, in milliseconds since the epoch, and each up to
+ * [now]: today, this week (from Monday, whatever the locale) and this month; then, when [SpendOptions.lastDays] is not `null` (the user's window,
+ * [Settings.spendLastDays]), the last days, today included: the last 7 days start 6 days before today. It comes last, since the rail shows only the
+ * first period.
+ *
+ * **A day starts at [SpendOptions.dayStartHour]** as it is in [zone] (midnight by default), and so do the week, the month and the window: with 4 h,
+ * Tuesday at 1:02 is still Monday, and Monday at 1:02 still the week before. An hour that does not exist that day (the clocks go forward) is the
+ * first one after it.
+ *
+ * The labels are what [UsageSpend] shows, and what the periods that the user hides are kept by ([usageKey]).
  */
-internal fun spendPeriods(now: Instant, zone: ZoneId): List<Pair<String, Long>> {
-    val day = now.atZone(zone).toLocalDate()
-    return listOf(
+internal fun spendPeriods(now: Instant, zone: ZoneId, options: SpendOptions = SpendOptions.NONE): List<Pair<String, Long>> {
+    val local = now.atZone(zone)
+    // The day that it is for the user: the one before while its start hour has not come.
+    val day = local.toLocalDate().let { if (local.hour < options.dayStartHour) it.minusDays(1) else it }
+    return listOfNotNull(
         "Today" to day,
         "This week" to day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
         "This month" to day.withDayOfMonth(1),
-    ).map { (label, since) -> label to since.atStartOfDay(zone).toInstant().toEpochMilli() }
+        options.lastDays?.let { lastDaysLabel(it) to day.minusDays(it - 1L) },
+    ).map { (label, since) -> label to since.atTime(options.dayStartHour, 0).atZone(zone).toInstant().toEpochMilli() }
 }
 
+/** The labels of [spendPeriods], in their order. */
+internal fun spendPeriodLabels(lastDays: Int?): List<String> = listOf("Today", "This week", "This month") + listOfNotNull(lastDays?.let(::lastDaysLabel))
+
 /**
- * What OpenCode (or Kilo Code, whose CLI is OpenCode's) spent today, this week and this month, from its own database
+ * What the window of the last [days] days is called: `Last 7 days`. Not `7 days`, which was the name of the week before it started on
+ * Monday, and which [Settings.migrated] renames in what the user hid.
+ */
+public fun lastDaysLabel(days: Int): String = "Last $days days"
+
+/**
+ * What OpenCode (or Kilo Code, whose CLI is OpenCode's) spent today, this week, this month (and over the last days, when the user asked: [spendPeriods]), from its own database
  * ([OpenCodeStore.spend]): what the assistant's answers cost, in all the sessions. A period that cannot be read is no reading for the agent.
  *
  * @param agent Whose database it is.
@@ -435,14 +482,16 @@ public class OpenCodeUsageSource internal constructor(
 ) : UsageSource {
     public constructor() : this(OpenCodeStore(), Instant::now, ZoneId.systemDefault())
 
-    override suspend fun read(environment: EnvironmentChange): UsageReading? = withContext(Dispatchers.IO) {
-        val spend = spendPeriods(clock(), zone).map { (label, since) -> UsageSpend(label, store.spend(since) ?: return@withContext null) }
+    override suspend fun read(environment: EnvironmentChange): UsageReading? = read(environment, SpendOptions.NONE)
+
+    override suspend fun read(environment: EnvironmentChange, options: SpendOptions): UsageReading? = withContext(Dispatchers.IO) {
+        val spend = spendPeriods(clock(), zone, options).map { (label, since) -> UsageSpend(label, store.spend(since) ?: return@withContext null) }
         UsageReading(agent, windows = emptyList(), spend = spend)
     }
 }
 
 /**
- * What omp spent today, this week and this month, from its own statistics database (`~/.omp/stats.db`): what each of its requests cost.
+ * What omp spent today, this week, this month (and over the last days, when the user asked: [spendPeriods]), from its own statistics database (`~/.omp/stats.db`): what each of its requests cost.
  *
  * Its `omp stats -j` prints the last 24 hours and nothing else (it has no option for a range, and the series are by hour and by day in UTC), so the periods
  * are not read from what it prints. What the command does that matters is **to bring the database up to date**: omp does not keep it while it runs, it reads the
@@ -464,10 +513,12 @@ public class OmpUsageSource internal constructor(
         executable, directory, Path.of(System.getProperty("user.home"), ".omp", "stats.db"), ProcessCommandRunner, Instant::now, ZoneId.systemDefault(),
     )
 
-    override suspend fun read(environment: EnvironmentChange): UsageReading? = withContext(Dispatchers.IO) {
+    override suspend fun read(environment: EnvironmentChange): UsageReading? = read(environment, SpendOptions.NONE)
+
+    override suspend fun read(environment: EnvironmentChange, options: SpendOptions): UsageReading? = withContext(Dispatchers.IO) {
         runner.run(listOf(executable.toString(), "stats", "-j"), directory, TIMEOUT_MS, environment)?.takeIf { it.exitCode == 0 } ?: return@withContext null
         val spend = SqliteDatabase.read(database) { db ->
-            spendPeriods(clock(), zone).map { (label, since) ->
+            spendPeriods(clock(), zone, options).map { (label, since) ->
                 UsageSpend(label, db.query("SELECT COALESCE(SUM(cost_total), 0) FROM messages WHERE timestamp >= ?", since) { it.double(0) ?: 0.0 }.first())
             }
         } ?: return@withContext null
@@ -480,7 +531,7 @@ public class OmpUsageSource internal constructor(
 }
 
 /**
- * What Copilot CLI spent today, this week and this month, from its own database (`session-store.db`, in its folder: [copilotHome]), read-only: the AI
+ * What Copilot CLI spent today, this week, this month (and over the last days, when the user asked: [spendPeriods]), from its own database (`session-store.db`, in its folder: [copilotHome]), read-only: the AI
  * credits of its requests (`assistant_usage_events.total_nano_aiu`, credits × 10⁹), at $0.01 a credit, the price GitHub gives them before what a plan
  * includes. The table is not documented by Copilot.
  *
@@ -498,9 +549,11 @@ public class CopilotUsageSource internal constructor(
 ) : UsageSource {
     public constructor() : this({ change -> copilotHome(change).resolve("session-store.db") }, Instant::now, ZoneId.systemDefault())
 
-    override suspend fun read(environment: EnvironmentChange): UsageReading? = withContext(Dispatchers.IO) {
+    override suspend fun read(environment: EnvironmentChange): UsageReading? = read(environment, SpendOptions.NONE)
+
+    override suspend fun read(environment: EnvironmentChange, options: SpendOptions): UsageReading? = withContext(Dispatchers.IO) {
         val path = database(environment)
-        val periods = spendPeriods(clock(), zone)
+        val periods = spendPeriods(clock(), zone, options)
         if (!Files.exists(path)) return@withContext UsageReading(Agent.COPILOT, windows = emptyList(), spend = periods.map { (label, _) -> UsageSpend(label, 0.0) })
         // The block of `read` cannot throw (what it throws is a failure to read): a database without the table answers no list.
         val spend = SqliteDatabase.read(path) block@{ db ->

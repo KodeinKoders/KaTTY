@@ -152,6 +152,11 @@ public enum class MainView {
  * @param aiCommand The command that asks the AI something (the run terminal asks it for the command that runs the project), with `$PROMPT` for the
  * question: see [AiPrompt]. `null` for the default, the one of the first agent that is installed ([defaultAiCommand]), which follows what is installed;
  * an empty one turns the AI off (see [aiCommand]).
+ * @param spendLastDays Whether the agents that count what they spent (and have no allowance) also say it over the last [spendDays] days, today included, from midnight.
+ * Off by default: it is turned on in the settings' Agents page.
+ * @param spendDays How many days that window has, kept while it is off; [effectiveSpendDays] is what is used.
+ * @param dayStartHour The hour at which a day starts for the spend lines (today, this week, this month and that window), from 0 (midnight, the
+ * default) to 23: before it, it is still the day before, for someone who works past midnight. [effectiveDayStartHour] is what is used.
  * @param usageHidden The limits of those agents that are not shown, each made by [usageKey]. It is the hidden ones that are kept, so that a
  * limit that an agent starts to report later is shown.
  * @param environmentDirectories The folders where the environments are looked for (see [Environments]), in the order their files are read in, with
@@ -197,6 +202,9 @@ public data class Settings(
     val scrollback: ScrollbackSize = ScrollbackSize.DEFAULT,
     val usageShown: Set<String> = setOf("claude", "codex", "antigravity", "copilot", "opencode", "kilocode", "omp"),
     val usageHidden: Set<String> = emptySet(),
+    val spendLastDays: Boolean = false,
+    val spendDays: Int = DEFAULT_SPEND_DAYS,
+    val dayStartHour: Int = 0,
     val compactUsage: Boolean = false,
     val showUsage: Boolean = true,
     val usageInWindow: Boolean = false,
@@ -225,6 +233,11 @@ public data class Settings(
         /** The sizes that the text of the application can have, from the smallest: one that is kept in the file and is not one of them is the nearest. */
         public val UI_SCALES: List<Float> = listOf(0.8f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 1.75f)
 
+        public const val DEFAULT_SPEND_DAYS: Int = 7
+        // One day would be today, which has a line of its own.
+        public const val MIN_SPEND_DAYS: Int = 2
+        public const val MAX_SPEND_DAYS: Int = 365
+
         // What the second period of the spend lines was called, in a key of [usageHidden].
         private const val FORMER_WEEK = "/7 days"
     }
@@ -247,6 +260,15 @@ public data class Settings(
         val old = settings.colorScheme ?: return settings
         return settings.copy(lightColorScheme = old, darkColorScheme = if (old == DEFAULT_LIGHT_COLOR_SCHEME) DEFAULT_DARK_COLOR_SCHEME else old, colorScheme = null)
     }
+
+    /**
+     * The days of the window of the spend lines ([spendLastDays]), `null` while it is off: [spendDays] kept to [MIN_SPEND_DAYS]..[MAX_SPEND_DAYS], so
+     * that a file that was edited by hand cannot ask for no day or for years.
+     */
+    val effectiveSpendDays: Int? get() = if (spendLastDays) spendDays.coerceIn(MIN_SPEND_DAYS, MAX_SPEND_DAYS) else null
+
+    /** [dayStartHour] kept to an hour of the day, so that a file that was edited by hand cannot ask for another. */
+    val effectiveDayStartHour: Int get() = dayStartHour.coerceIn(0, 23)
 
     /** [uiScale] as it is used: the one of [UI_SCALES] that is nearest to it, so that a file that was edited by hand cannot make the text unreadable. */
     val effectiveUiScale: Float get() = UI_SCALES.minByOrNull { kotlin.math.abs(it - uiScale) } ?: DEFAULT_UI_SCALE

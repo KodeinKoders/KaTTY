@@ -408,6 +408,48 @@ class SettingsPagesTest {
         assertFalse(settings.usageInWindow, "The choice does nothing while the usage is hidden")
     }
 
+    // Off by default: turned on in the Agents page, with its days, which the stepper changes one at a time and only while it is on.
+    @Test
+    fun theWindowOfTheSpendLinesIsTurnedOnAndItsDaysChosen() = runSkikoComposeUiTest(size = Size(1400f, 1600f)) {
+        show()
+        goTo(SettingsPage.AGENTS)
+        assertFalse(settings.spendLastDays, "Off by default")
+
+        onNodeWithContentDescription("Increase days of the spend window").performClick()
+        assertEquals(7, settings.spendDays, "The stepper does nothing while it is off")
+
+        onNodeWithText("Spend over the last days").performClick()
+        assertTrue(settings.spendLastDays)
+        onNodeWithContentDescription("Increase days of the spend window").performClick()
+        onNodeWithContentDescription("Increase days of the spend window").performClick()
+        onNodeWithContentDescription("Decrease days of the spend window").performClick()
+        assertEquals(8, settings.effectiveSpendDays)
+        onNodeWithText("8").assertExists()
+
+        onNodeWithText("Spend over the last days").performClick()
+        assertEquals(null, settings.effectiveSpendDays)
+        assertEquals(8, settings.spendDays, "The days are kept while it is off")
+    }
+
+    // Midnight by default, by the hour, from 00:00 to 23:00.
+    @Test
+    fun theHourADayStartsAtIsChosenByTheHour() = runSkikoComposeUiTest(size = Size(1400f, 1600f)) {
+        show()
+        goTo(SettingsPage.AGENTS)
+        onNodeWithText("00:00").assertExists()
+
+        onNodeWithContentDescription("Decrease hour a day starts at").performClick()
+        assertEquals(0, settings.dayStartHour, "Not before midnight")
+        repeat(4) { onNodeWithContentDescription("Increase hour a day starts at").performClick() }
+        assertEquals(4, settings.dayStartHour)
+        onNodeWithText("04:00").assertExists()
+
+        settings = settings.copy(dayStartHour = 23)
+        waitForIdle()
+        onNodeWithContentDescription("Increase hour a day starts at").performClick()
+        assertEquals(23, settings.dayStartHour, "Not after 23:00")
+    }
+
     @Test
     fun theSoundOfAnAgentThatNeedsTheUserIsTurnedOffAndOn() = runSkikoComposeUiTest(size = Size(1400f, 1600f)) {
         show()

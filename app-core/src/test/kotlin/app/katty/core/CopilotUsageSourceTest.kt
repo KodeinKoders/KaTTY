@@ -63,6 +63,49 @@ class CopilotUsageSourceTest {
         assertEquals(mapOf("Today" to 3.0, "This week" to 13.1, "This month" to 3.1), spend(runBlocking { source().read(EnvironmentChange.NONE) }).mapValues { Math.round(it.value * 100) / 100.0 })
     }
 
+    // The window that the user turned on: the last 7 days, from Thursday 26 November at midnight in Paris (23:00 UTC the day before); the month
+    // started in it.
+    @Test
+    fun theWindowOfTheLastDaysIsReadAfterTheOtherPeriods() {
+        val credit = 1_000_000_000L
+        fill(
+            "2026-12-02 10:00:00" to 200 * credit,
+            // 00:30 on Thursday in Paris.
+            "2026-11-25T23:30:00.000Z" to 1_000 * credit,
+            // 23:30 on Wednesday in Paris: before it.
+            "2026-11-25T22:30:00.000Z" to 10_000 * credit,
+        )
+
+        val reading = runBlocking { source().read(EnvironmentChange.NONE, SpendOptions(lastDays = 7)) }!!
+
+        assertEquals(listOf("Today", "This week", "This month", "Last 7 days"), reading.spend.map { it.label })
+        assertEquals(12.0, spend(reading).getValue("Last 7 days"), 1e-9)
+    }
+
+    // With a day that starts at 4 h, Wednesday at 01:30 in Paris is still Tuesday, not today; and 1 December at 03:30 is still November, though
+    // in the week that started on Monday at 4 h.
+    @Test
+    fun whatWasSpentBeforeTheHourADayStartsAtIsTheDayBefore() {
+        val credit = 1_000_000_000L
+        fill(
+            // Wednesday at 01:30 in Paris.
+            "2026-12-02T00:30:00.000Z" to 100 * credit,
+            // Wednesday at 05:00.
+            "2026-12-02T04:00:00.000Z" to 1 * credit,
+            // Tuesday 1 December at 03:30.
+            "2026-12-01T02:30:00.000Z" to 10 * credit,
+        )
+
+        val reading = runBlocking { source().read(EnvironmentChange.NONE, SpendOptions(dayStartHour = 4)) }
+
+        assertEquals(mapOf("Today" to 0.01, "This week" to 1.11, "This month" to 1.01), spend(reading).mapValues { Math.round(it.value * 100) / 100.0 })
+    }
+
+    @Test
+    fun copilotThatNeverRanSpentNothingInTheWindowEither() {
+        assertEquals(mapOf("Today" to 0.0, "This week" to 0.0, "This month" to 0.0, "Last 30 days" to 0.0), spend(runBlocking { source().read(EnvironmentChange.NONE, SpendOptions(lastDays = 30)) }))
+    }
+
     @Test
     fun copilotThatNeverRanSpentNothing() {
         assertEquals(mapOf("Today" to 0.0, "This week" to 0.0, "This month" to 0.0), spend(runBlocking { source().read(EnvironmentChange.NONE) }))

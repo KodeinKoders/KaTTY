@@ -51,6 +51,7 @@ import app.katty.core.KattyDirectories
 import app.katty.core.UsageService
 import app.katty.core.environmentsInUse
 import app.katty.core.usageSources
+import app.katty.core.SpendOptions
 import app.katty.core.Environments
 import app.katty.core.isActive
 import app.katty.core.projectsOffFolder
@@ -314,7 +315,16 @@ internal fun KattyWindowContent(
     SideEffect { controller.refreshUsage = usage::refreshNow }
     // The environments that the usage is read for: the ones of the workspaces that the filter shows, which is none when it hides them all.
     val usageEnvironments = remember(state.projects, settings.environmentFilter) { state.environmentsInUse(settings.environmentFilter) }
-    LaunchedEffect(usage, settings.usageShown, usageEnvironments) { usage.want(detectedAgents.filter { it.id in settings.usageShown }.toSet(), usageEnvironments) }
+    // The periods of the spend lines (when a day starts, the window of the last days), once their steppers have been left alone for a moment:
+    // each change reads the agents again.
+    val askedSpend = SpendOptions(settings.effectiveSpendDays, settings.effectiveDayStartHour)
+    val spendOptions by produceState(askedSpend, askedSpend) {
+        if (value != askedSpend) delay(SPEND_SETTLE_MS)
+        value = askedSpend
+    }
+    LaunchedEffect(usage, settings.usageShown, usageEnvironments, spendOptions) {
+        usage.want(detectedAgents.filter { it.id in settings.usageShown }.toSet(), usageEnvironments, spendOptions)
+    }
     val readings by usage.readings.collectAsState()
     val refreshingUsage by usage.refreshing.collectAsState()
     val usageProblems by usage.problems.collectAsState()
@@ -1018,6 +1028,9 @@ internal fun KattyWindowContent(
 
 /** How long a notice stays. */
 private const val TOAST_MS = 6_000L
+
+// How long the periods of the spend lines stay the same before the agents are read again for them.
+private const val SPEND_SETTLE_MS = 400L
 
 /** What a project without workspaces shows. */
 /**

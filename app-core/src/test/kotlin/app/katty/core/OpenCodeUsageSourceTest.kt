@@ -47,6 +47,9 @@ class OpenCodeUsageSourceTest {
             UsageReading(Agent.OPENCODE, emptyList(), listOf(UsageSpend("Today", 1.0), UsageSpend("This week", 1.0), UsageSpend("This month", 111.0))),
             reading,
         )
+        // The window of the last days that the user turned on: from 2026-10-14 at midnight, after the others.
+        assertEquals(UsageSpend("Last 7 days", 11.0), runBlocking { source().read(EnvironmentChange.NONE, SpendOptions(lastDays = 7)) }!!.spend.last())
+        assertEquals(UsageSpend("Last 30 days", 1111.0), runBlocking { source().read(EnvironmentChange.NONE, SpendOptions(lastDays = 30)) }!!.spend.last())
     }
 
     @Test

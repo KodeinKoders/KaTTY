@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import app.katty.core.usageKey
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -285,6 +286,28 @@ class UsagePanelTest {
     private val spendReadings = mapOf(
         Agent.OPENCODE to AgentUsage.of(UsageReading(Agent.OPENCODE, emptyList(), listOf(UsageSpend("Today", 1.5), UsageSpend("This week", 12.0), UsageSpend("This month", 40.256)))),
     )
+
+    // The window of the last days, when the user turned it on: a fourth line, after the others, with the longest label it can have.
+    @Test
+    fun drawsTheWindowOfTheLastDaysAfterTheOtherPeriods() {
+        val withWindow = mapOf(
+            Agent.OPENCODE to AgentUsage.of(
+                UsageReading(Agent.OPENCODE, emptyList(), listOf(UsageSpend("Today", 1.5), UsageSpend("This week", 12.0), UsageSpend("This month", 40.256), UsageSpend("Last 365 days", 1234.5))),
+            ),
+        )
+        for (dark in listOf(false, true)) {
+            render("usage-spend-window-${if (dark) "dark" else "light"}", 1100, 640, dark = dark) {
+                Column {
+                    Row {
+                        UsageList(listOf(Agent.OPENCODE), withWindow, now, UsageVariant.FULL, Modifier.width(240.dp))
+                        UsageList(listOf(Agent.OPENCODE), withWindow, now, UsageVariant.COMPACT, Modifier.width(240.dp))
+                        UsageList(listOf(Agent.OPENCODE), withWindow, now, UsageVariant.RAIL)
+                    }
+                    UsageBarRow(listOf(Agent.OPENCODE), withWindow, setOf("opencode"), compact = false, now = now, onCompact = {}, onShown = { _, _ -> }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
 
     @Test
     fun anAgentThatSpendsAndHasNoAllowanceShowsWhatItSpent() = runComposeUiTest {
