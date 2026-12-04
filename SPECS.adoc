@@ -791,7 +791,9 @@ The folders of the other agents are not followed.
 Environments that lead to the same account are read once and shown together.
 Antigravity and Oh My Pi have `HOME` only, OpenCode and Kilo Code nothing: they are read once.
 ** An environment that has no file is Standard.
-** An agent with several accounts shows each one under its name, Standard first and then by name, and the name stays when only one could be read; an agent with one account shows none.
+** An agent with several accounts shows each one, Standard first and then by name, even when only one could be read.
+An account has the badges of the named environments that lead to it, even when it is the agent's only one; Standard has no badge.
+In the rail, an account that has a named environment, or one of an agent with several accounts, is one percent in the color of its first named environment (muted for Standard).
 ** A limit that is hidden is hidden for every account of the agent.
 ** The default environment of the settings plays no part in it.
 

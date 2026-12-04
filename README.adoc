@@ -657,7 +657,7 @@ A command that you type as your shell gets this only when it starts one of these
 * The variables of an environment are given to the shell before its startup files run: what your `.zshrc` exports wins, so keep account variables out of it, or guard them with `[[ -z $KATTY_ENVIRONMENT ]]`.
 `${PATH}` in an environment is the `PATH` of KaTTY, which is the system's when it was opened from the Finder, and the AI command keeps the `PATH` of your login shell.
 * Only Claude Code is resumed from its environment's folder: the other agents are looked for in their default folders.
-The usage meters read the account of each environment that the workspaces shown use: an agent with several accounts shows each one, with the name of its environment.
+The usage meters read the account of each environment that the workspaces shown use: an agent with several accounts shows each one, and an account has the badge of each named environment that leads to it (Standard has none).
 The account is told by the variables that choose it (`CLAUDE_CONFIG_DIR` and the API keys for Claude Code, `CODEX_HOME` for Codex): environments that leave them alone share one.
 Antigravity and Oh My Pi are read once.
 * A terminal moved to a workspace of another environment keeps its own until it is restarted.
