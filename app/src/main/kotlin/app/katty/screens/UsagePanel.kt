@@ -90,30 +90,29 @@ private fun UsageReading.summary(now: Instant): String = (
 /**
  * What is drawn for an account: its limits and what it spent, without the ones that the user hid.
  *
- * @param environments The environments that lead to it, `null` for the usage of an agent with one account, which is not told apart.
+ * @param names The named environments that lead to it, as the badges say them: none for Standard, which has no badge.
+ * @param toldApart Whether the rail draws it as one percent: it has a named environment, or the agent has several accounts.
  * @param reported Whether the agent said anything: told apart from the user hiding all of it.
  */
-private class AccountRows(val environments: List<String?>?, val reading: UsageReading, val windows: List<UsageWindow>, val spend: List<UsageSpend>, val reported: Boolean) {
+private class AccountRows(val names: List<String>, val toldApart: Boolean, val reading: UsageReading, val windows: List<UsageWindow>, val spend: List<UsageSpend>, val reported: Boolean) {
     val isEmpty: Boolean get() = windows.isEmpty() && spend.isEmpty()
 }
 
-/** Standard is what an environment that is none is called, as the badges say it. */
-private fun String?.environmentLabel(): String = this ?: EnvironmentBadge.STANDARD
-
-/** The names of the environments that lead to an account, as the badges of the environments are drawn. */
+/** The badges of the named environments that lead to an account, as the badges of the environments are drawn. Standard has none. */
 @Composable
-private fun AccountBadges(environments: List<String?>) {
+private fun AccountBadges(names: List<String>) {
+    if (names.isEmpty()) return
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (name in environments) EnvironmentPill(EnvironmentBadge(name.environmentLabel()))
+        for (name in names) EnvironmentPill(EnvironmentBadge(name))
     }
 }
 
-/** What the rail draws for an account that is told apart from the others: its most used limit, in the color of its first environment. */
+/** What the rail draws for an account that is told apart: its most used limit, in the color of its first named environment (muted for Standard). */
 @Composable
 private fun AccountPercent(rows: AccountRows) {
     val colors = Katty.colors
     val chosen = LocalEnvironmentColors.current
-    val name = rows.environments.orEmpty().firstOrNull { it != null }
+    val name = rows.names.firstOrNull()
     val color = if (name == null) colors.muted else environmentColor(name, colors, chosen)
     val text = rows.windows.maxByOrNull { it.percentUsed }?.let { "${it.percentUsed}%" } ?: rows.spend.firstOrNull()?.let { formatApproxUsd(it.usd) } ?: "–"
     Text(text, color = color, fontSize = 10.sp, maxLines = 1, textDecoration = TextDecoration.Underline)
@@ -122,7 +121,8 @@ private fun AccountPercent(rows: AccountRows) {
 /**
  * The usage of the agents that the user chose to see: what each says it has used, from the agent's own command. An agent that is chosen
  * and has no meter (it has no command that says it, or it did not answer) is listed without one. An agent that has more than one account (the
- * environments in use lead to several) has what each says, with the names of the environments that lead to it.
+ * environments in use lead to several) has what each says. An account has the badges of the named environments that lead to it, even when it is
+ * the only one; Standard has none.
  *
  * @param agents The agents to show, in order.
  * @param readings What was read.
@@ -144,12 +144,14 @@ fun UsageList(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (variant == UsageVariant.FULL) 10.dp else 6.dp)) {
         for (agent in agents) {
             val usage = readings[agent]
-            // The accounts that were read. Their names are told when the agent has several, even if only one of them could be read.
-            val told = usage?.severalAccounts == true
+            // The accounts that were read. They are told apart in the rail when the agent has several, even if only one of them could be read.
+            val several = usage?.severalAccounts == true
             val rows = usage?.readings.orEmpty().map { account ->
                 val reading = account.reading!!
+                val names = account.environments.filterNotNull()
                 AccountRows(
-                    environments = if (told) account.environments else null,
+                    names = names,
+                    toldApart = several || names.isNotEmpty(),
                     reading = reading,
                     windows = reading.windows.filter { usageKey(agent, it.label) !in hidden },
                     // What it spent in a period, for an agent that has no allowance: each period can be hidden like a limit.
@@ -165,7 +167,7 @@ fun UsageList(
                 else -> "No limit shown"
             }
             val description = rows.filter { !it.isEmpty }.takeIf { it.isNotEmpty() && !noEnvironment }?.joinToString(". ") { row ->
-                row.environments?.let { names -> names.joinToString(", ") { it.environmentLabel() } + ": " }.orEmpty() + row.reading.copy(windows = row.windows, spend = row.spend).summary(now)
+                (if (row.names.isEmpty()) "" else row.names.joinToString(", ") + ": ") + row.reading.copy(windows = row.windows, spend = row.spend).summary(now)
             } ?: if (usage == null || noEnvironment) "${agent.displayName}: ${if (noEnvironment) none else "usage not available"}" else "${agent.displayName}: $none"
             when (variant) {
                 UsageVariant.FULL -> Column(Modifier.semantics { contentDescription = "${agent.displayName} usage" }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -175,7 +177,7 @@ fun UsageList(
                         if (nothing) Text(none, color = colors.muted, fontSize = 12.sp)
                     }
                     for (row in rows) {
-                        row.environments?.let { AccountBadges(it) }
+                        AccountBadges(row.names)
                         // Every allowance has its bar: a session and a week are both what the user runs out of.
                         for (window in row.windows) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -206,7 +208,7 @@ fun UsageList(
                             // A thin bar with its percent for each allowance, one under the other, and a line of names above those of an account that is told apart.
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 for (row in rows) {
-                                    row.environments?.let { AccountBadges(it) }
+                                    AccountBadges(row.names)
                                     for (window in row.windows) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             UsageBar(window.percentUsed, Modifier.weight(1f), height = 3.dp)
@@ -230,7 +232,7 @@ fun UsageList(
                         if (nothing) Text("–", color = colors.muted, fontSize = 10.sp)
                         // The rail is narrow: an account that is told apart is one percent, in the color of its environment.
                         for (row in rows) {
-                            if (row.environments != null) {
+                            if (row.toldApart) {
                                 if (!row.isEmpty) AccountPercent(row)
                             } else {
                                 for (window in row.windows) Text("${window.percentUsed}%", color = colors.muted, fontSize = 10.sp)

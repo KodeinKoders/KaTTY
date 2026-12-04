@@ -460,11 +460,24 @@ class UsagePanelTest {
         ),
     )
 
+    // Claude Code with one account only, which the given environments lead to.
+    private fun oneAccount(vararg environments: String?) = mapOf(
+        Agent.CLAUDE to AgentUsage(
+            listOf(
+                AccountUsage(
+                    UsageAccountKey.of(setOf("A"), EnvironmentChange(mapOf("A" to "b"), emptySet()), emptyMap()),
+                    environments.toList(),
+                    UsageReading(Agent.CLAUDE, listOf(UsageWindow("Session", 82, null), UsageWindow("Week", 40, null))),
+                ),
+            ),
+        ),
+    )
+
     @Test
-    fun anAgentWithSeveralAccountsHasTheBarsOfEachWithTheNamesOfItsEnvironments() = runComposeUiTest {
+    fun anAgentWithSeveralAccountsHasTheBarsOfEachAndTheBadgesOfItsNamedEnvironments() = runComposeUiTest {
         setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), twoAccounts(), now, UsageVariant.FULL, Modifier.width(240.dp)) } }
 
-        onNodeWithContentDescription("Environment standard").assertExists()
+        onAllNodesWithContentDescription("Environment standard").assertCountEquals(0)
         onNodeWithContentDescription("Environment koin").assertExists()
         onNodeWithText("82% used").assertExists()
         onNodeWithText("10% used").assertExists()
@@ -472,7 +485,7 @@ class UsagePanelTest {
     }
 
     @Test
-    fun anAgentWithOneAccountHasNoNames() = runComposeUiTest {
+    fun aStandardAgentWithOneAccountHasNoBadge() = runComposeUiTest {
         setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), readings, now, UsageVariant.FULL, Modifier.width(240.dp)) } }
 
         onNodeWithText("82% used").assertExists()
@@ -480,21 +493,61 @@ class UsagePanelTest {
     }
 
     @Test
-    fun anAccountThatCouldNotBeReadIsLeftOutButTheOneThatWasStillHasItsName() = runComposeUiTest {
+    fun anAgentWithOneAccountThatComesFromANamedEnvironmentHasItsBadge() = runComposeUiTest {
+        setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), oneAccount("koin"), now, UsageVariant.FULL, Modifier.width(240.dp)) } }
+
+        onNodeWithContentDescription("Environment koin").assertExists()
+        onNodeWithText("82% used").assertExists()
+    }
+
+    @Test
+    fun anAccountSharedByStandardAndANamedEnvironmentHasOnlyTheBadgeOfTheNamedOne() = runComposeUiTest {
+        setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), oneAccount(null, "koin"), now, UsageVariant.FULL, Modifier.width(240.dp)) } }
+
+        onNodeWithContentDescription("Environment koin").assertExists()
+        onAllNodesWithContentDescription("Environment standard").assertCountEquals(0)
+    }
+
+    @Test
+    fun anAccountThatCouldNotBeReadIsLeftOutAndTheStandardOneThatWasHasNoBadge() = runComposeUiTest {
         setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), twoAccounts(second = null), now, UsageVariant.FULL, Modifier.width(240.dp)) } }
 
         onNodeWithText("82% used").assertExists()
-        onNodeWithContentDescription("Environment standard").assertExists()
+        onAllNodesWithContentDescription("Environment standard").assertCountEquals(0)
         onAllNodesWithContentDescription("Environment koin").assertCountEquals(0)
     }
 
     @Test
-    fun theCompactListHasALineOfNamesAboveTheBarsOfEachAccountAndTheTooltipSaysThemAll() = runComposeUiTest {
+    fun theCompactListHasTheBadgesOfTheNamedEnvironmentsAndTheTooltipSaysThemAll() = runComposeUiTest {
         setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), twoAccounts(), now, UsageVariant.COMPACT, Modifier.width(240.dp)) } }
 
-        onNodeWithContentDescription("Environment standard").assertExists()
+        onAllNodesWithContentDescription("Environment standard").assertCountEquals(0)
         onNodeWithContentDescription("Environment koin").assertExists()
-        onNodeWithContentDescription("standard: Session: 82% used; Week: 40% used. koin: Session: 10% used; Week: 2% used").assertExists()
+        onNodeWithContentDescription("Session: 82% used; Week: 40% used. koin: Session: 10% used; Week: 2% used").assertExists()
+    }
+
+    @Test
+    fun theCompactListOfOneNamedAccountSaysItsEnvironment() = runComposeUiTest {
+        setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), oneAccount("koin"), now, UsageVariant.COMPACT, Modifier.width(240.dp)) } }
+
+        onNodeWithContentDescription("Environment koin").assertExists()
+        onNodeWithContentDescription("koin: Session: 82% used; Week: 40% used").assertExists()
+    }
+
+    @Test
+    fun theRailTellsOneNamedAccountApartWithItsMostUsedLimitOnly() = runComposeUiTest {
+        setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), oneAccount("koin"), now, UsageVariant.RAIL) } }
+
+        onNodeWithText("82%").assertExists()
+        onAllNodesWithText("40%").assertCountEquals(0)
+    }
+
+    @Test
+    fun theRailKeepsEveryLimitOfAStandardAccountThatIsAlone() = runComposeUiTest {
+        setContent { KattyTheme(false) { UsageList(listOf(Agent.CLAUDE), readings, now, UsageVariant.RAIL) } }
+
+        onNodeWithText("82%").assertExists()
+        onNodeWithText("40%").assertExists()
     }
 
     @Test

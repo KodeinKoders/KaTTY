@@ -93,7 +93,7 @@ public data class AgentUsage(val accounts: List<AccountUsage>) {
     /** The accounts that were read. */
     val readings: List<AccountUsage> get() = accounts.filter { it.reading != null }
 
-    /** Whether the accounts are told apart: it has more than one, even if only some were read. */
+    /** Whether the agent has more than one account, even if only some were read: the narrow rail then tells them apart, Standard included. */
     val severalAccounts: Boolean get() = accounts.size > 1
 
     public companion object {
