@@ -161,13 +161,13 @@ After any change, the selection is made to point at something: a project, worksp
 | 00:00
 | 00:00 to 23:00, by the hour: the spend lines count what is before it as the day before.
 
-| Spend over the last days
+| Add a line for the spend of the last days
 | Off
 | On, off.
 
 | Days of the spend window
 | 7
-| 2 to 365.
+| 2 to 365, shown only while the line is added.
 
 | Compact usage
 | Off
@@ -689,7 +689,7 @@ At the bottom of the list, "About KaTTY", small and dim, with an icon, opens the
 * *Terminal*: CURSOR (Block, Bar, Underline, and Blinking), BELL (Off, Visual, Sound, Both), TEXT (bold text in bright colors, minimum contrast), SCROLLBACK (MB), SELECTION (copy on select, command marks), TERMINAL CONTENTS (restore them).
 * *Keyboard*: OPTION AS ALT (None, Left, Right, Both), SECURE KEYBOARD ENTRY (Never, Passwords, Always).
 * *Shortcuts*: the keyboard shortcuts, see <<keyboard>>; "Edit keyboard shortcuts…" in the palette opens the settings on this page.
-* *Agents*: ATTENTION (the sound when an agent needs you), AGENT USAGE (shown or not, in the panel or in a window, the hour a day starts at for the spend lines, and their window: "Spend over the last days" and its days), AI COMMAND.
+* *Agents*: ATTENTION (the sound when an agent needs you), AGENT USAGE (shown or not, in the panel or in a window, the hour a day starts at for the spend lines, and their window: "Add a line for the spend of the last days" and its days, shown only while it is on), AI COMMAND.
 ** The AI command is a field, kept as it is typed, with "Use default" beside it and the default under it ("Default, from the first installed agent: …", or "No installed agent has a default: type one."); a blank field, or the default, is the default.
 "AI command…" in the palette opens the settings on this page.
 ** The AI command is a command line with `$PROMPT` for the question, run by `/bin/sh` with the `PATH` of the login shell; the first line of its output, outside code fences and backticks, is the answer.
@@ -934,7 +934,7 @@ It was checked against a real Codex by the user.
 * Full: the tile and the name, then for each allowance its label, "N% used", the bar, "Resets in …" ("53 minutes", "2 hours 10 minutes", "3 days 4 hours", "11 days").
 * Compact: the tile, and a thin bar with its percent for each allowance, one under the other; the tooltip says every allowance with its reset.
 * The bar at the bottom of the vertical layout follows the same choice: one full item for each agent, side by side, or compact ones when compact mode is checked.
-* An agent that counts what it spent and has no allowance (OpenCode, Kilo Code, Oh My Pi, Copilot CLI) has a line for each period instead: "Today", "This week" (from Monday) and "This month"; and, when "Spend over the last days" is on in the Agents page of the settings (off by default), "Last 7 days" (or the days chosen), today included, after the others. Each starts at the hour a day starts at ("Day starts at" in the same page, midnight by default): with 04:00, Tuesday at 01:02 still counts as Monday. The rail shows the first period that is not hidden.
+* An agent that counts what it spent and has no allowance (OpenCode, Kilo Code, Oh My Pi, Copilot CLI) has a line for each period instead: "Today", "This week" (from Monday) and "This month"; and, when "Add a line for the spend of the last days" is on in the Agents page of the settings (off by default), "Last 7 days" (or the days chosen), today included, after the others. Each starts at the hour a day starts at ("Day starts at" in the same page, midnight by default): with 04:00, Tuesday at 01:02 still counts as Monday. The rail shows the first period that is not hidden.
 In it the label is on two lines ("AGENT", "USAGE") when the items are full, with the refresh button under the "…" button, and there is no label when they are compact, with the two buttons side by side.
 * A button next to the "…" of the usage (in the sidebar and in the bar of the vertical layout) reads every chosen agent again now, and the next automatic reading is 2 minutes after it. While the agents are being read it is disabled, grayed out, and does not move (an animation would draw the eye); it is disabled too when no agent is chosen. The rail has no such button.
 * In the rail: the tile and the percent of each allowance, one under the other.

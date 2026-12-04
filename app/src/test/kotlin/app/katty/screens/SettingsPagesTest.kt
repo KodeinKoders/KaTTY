@@ -408,17 +408,15 @@ class SettingsPagesTest {
         assertFalse(settings.usageInWindow, "The choice does nothing while the usage is hidden")
     }
 
-    // Off by default: turned on in the Agents page, with its days, which the stepper changes one at a time and only while it is on.
+    // Off by default: turned on in the Agents page, with its days, whose stepper is there only while it is on and changes them one at a time.
     @Test
     fun theWindowOfTheSpendLinesIsTurnedOnAndItsDaysChosen() = runSkikoComposeUiTest(size = Size(1400f, 1600f)) {
         show()
         goTo(SettingsPage.AGENTS)
         assertFalse(settings.spendLastDays, "Off by default")
+        onNodeWithContentDescription("Increase days of the spend window").assertDoesNotExist()
 
-        onNodeWithContentDescription("Increase days of the spend window").performClick()
-        assertEquals(7, settings.spendDays, "The stepper does nothing while it is off")
-
-        onNodeWithText("Spend over the last days").performClick()
+        onNodeWithText("Add a line for the spend of the last days").performClick()
         assertTrue(settings.spendLastDays)
         onNodeWithContentDescription("Increase days of the spend window").performClick()
         onNodeWithContentDescription("Increase days of the spend window").performClick()
@@ -426,9 +424,10 @@ class SettingsPagesTest {
         assertEquals(8, settings.effectiveSpendDays)
         onNodeWithText("8").assertExists()
 
-        onNodeWithText("Spend over the last days").performClick()
+        onNodeWithText("Add a line for the spend of the last days").performClick()
         assertEquals(null, settings.effectiveSpendDays)
         assertEquals(8, settings.spendDays, "The days are kept while it is off")
+        onNodeWithContentDescription("Increase days of the spend window").assertDoesNotExist()
     }
 
     // Midnight by default, by the hour, from 00:00 to 23:00.

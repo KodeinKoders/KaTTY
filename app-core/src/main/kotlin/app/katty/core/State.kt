@@ -152,7 +152,7 @@ public enum class MainView {
  * @param aiCommand The command that asks the AI something (the run terminal asks it for the command that runs the project), with `$PROMPT` for the
  * question: see [AiPrompt]. `null` for the default, the one of the first agent that is installed ([defaultAiCommand]), which follows what is installed;
  * an empty one turns the AI off (see [aiCommand]).
- * @param spendLastDays Whether the agents that count what they spent (and have no allowance) also say it over the last [spendDays] days, today included, from midnight.
+ * @param spendLastDays Whether the agents that count what they spent (and have no allowance) also say it over the last [spendDays] days, today included, each starting at [dayStartHour].
  * Off by default: it is turned on in the settings' Agents page.
  * @param spendDays How many days that window has, kept while it is off; [effectiveSpendDays] is what is used.
  * @param dayStartHour The hour at which a day starts for the spend lines (today, this week, this month and that window), from 0 (midnight, the

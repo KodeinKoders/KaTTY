@@ -61,6 +61,7 @@ import app.katty.core.withEnvironmentColor
 import app.katty.core.Environments
 import app.katty.core.GitChangesDisplay
 import app.katty.core.LayoutMode
+import app.katty.core.lastDaysLabel
 import app.katty.core.MinimumContrast
 import app.katty.core.OptionKey
 import app.katty.core.ScrollbackSize
@@ -528,7 +529,7 @@ private fun AgentsPage(
 
 /**
  * The periods of the spend lines: when a day starts for them, and whether the agents that count what they spent (and have no allowance to meter)
- * also say it over the last days, and how many. The window is off by default; its days are kept while it is off, and their stepper is dimmed then.
+ * also say it over the last days, and how many. The window is off by default; its days are kept while it is off, and their stepper is shown only while it is on.
  */
 @Composable
 private fun SpendWindowSetting(settings: Settings, onChange: ((Settings) -> Settings) -> Unit) {
@@ -544,16 +545,23 @@ private fun SpendWindowSetting(settings: Settings, onChange: ((Settings) -> Sett
     )
     val on = settings.spendLastDays
     val days = settings.spendDays.coerceIn(Settings.MIN_SPEND_DAYS, Settings.MAX_SPEND_DAYS)
-    CheckSetting("Spend over the last days", on, { value -> onChange { it.copy(spendLastDays = value) } }, Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
-    Stepper(
-        "Days", days.toString(), "days of the spend window",
-        { onChange { it.copy(spendDays = days - 1) } }, { onChange { it.copy(spendDays = days + 1) } },
-        canDecrease = on && days > Settings.MIN_SPEND_DAYS, canIncrease = on && days < Settings.MAX_SPEND_DAYS,
+    CheckSetting(
+        "Add a line for the spend of the last days", on, { value -> onChange { it.copy(spendLastDays = value) } },
+        Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
     )
+    // Under the box, before its days: it says which agents the line is for.
     Caption(
         "For the agents that count what they spend rather than a share of an allowance (OpenCode, Kilo Code, Oh My Pi, Copilot CLI): " +
-            "one more line, what they spent over the last ${formatDays(days)}, today included.",
+            "a “${lastDaysLabel(days)}” line after Today, This week and This month, what they spent over the last ${formatDays(days)}, today included.",
     )
+    // Only while the line is asked for: its days mean nothing otherwise.
+    if (on) {
+        Stepper(
+            "Days", days.toString(), "days of the spend window",
+            { onChange { it.copy(spendDays = days - 1) } }, { onChange { it.copy(spendDays = days + 1) } },
+            canDecrease = days > Settings.MIN_SPEND_DAYS, canIncrease = days < Settings.MAX_SPEND_DAYS,
+        )
+    }
 }
 
 /** The hour a day starts at as its stepper says it: `04:00`. */
