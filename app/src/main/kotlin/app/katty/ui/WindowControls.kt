@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -78,22 +79,23 @@ fun WindowButtonLayout.withAllButtons(): WindowButtonLayout {
     }
 }
 
-// What a button takes in the title bar, and the round pastille in its middle, as libadwaita draws them (a 16 px symbolic icon with 4 px around it).
+// What a button takes in the title bar, and the round pastille in its middle, as Ubuntu's Yaru draws them (a 16 px symbolic icon with 4 px around
+// it, as Adwaita's too).
 private val BUTTON_SIZE = 34.dp
 private val PASTILLE_SIZE = 24.dp
 private val GLYPH_SIZE = 16.dp
 
-// The pastille is the color of the title bar's text, this much of it at rest, under the pointer and pressed: libadwaita's.
+// The pastille is the color of the title bar's text, this much of it at rest, under the pointer and pressed: Yaru's.
 private const val REST_ALPHA = 0.10f
 private const val HOVER_ALPHA = 0.15f
-private const val PRESSED_ALPHA = 0.30f
+private const val PRESSED_ALPHA = 0.25f
 
 // A window that is not the active one has its buttons dimmed.
 private const val INACTIVE_ALPHA = 0.5f
 
 /**
- * The [buttons] of a window as GNOME draws them (Adwaita): round pastilles of the color of the title bar's text ([color]), with the symbolic glyph
- * of each in the middle. The maximize button is left out of a window that cannot be resized, and is the restore button of a [maximized] one.
+ * The [buttons] of a window as Ubuntu draws them (Yaru, the user's choice: Adwaita's glyphs, of strokes of 2 px, were too heavy for the rest of
+ * KaTTY): round pastilles of the color of the title bar's text ([color]), with the thin symbolic glyph of each in the middle. The maximize button is left out of a window that cannot be resized, and is the restore button of a [maximized] one.
  */
 @Composable
 fun WindowControls(
@@ -144,33 +146,44 @@ private fun WindowControl(description: String, color: Color, onClick: () -> Unit
     }
 }
 
-// The glyphs are on a grid of 16, as Adwaita's `window-*-symbolic` icons are drawn (their shapes, measured; not their files).
+// The glyphs are on a grid of 16, as Yaru's `window-*-symbolic` icons are drawn (their shapes, measured; not their files): lines of 1.
 private fun DrawScope.unit(): Float = size.width / 16f
 
 private fun DrawScope.minimizeGlyph(color: Color) {
     val u = unit()
-    drawRect(color, Offset(4 * u, 10 * u), Size(8 * u, 2 * u))
+    drawRect(color, Offset(4 * u, 10 * u), Size(8 * u, u))
 }
 
 private fun DrawScope.maximizeGlyph(color: Color) {
     val u = unit()
-    // A square of 8 with a side of 2: a stroke of 2 along a square of 6.
-    drawRect(color, Offset(5 * u, 5 * u), Size(6 * u, 6 * u), style = Stroke(2 * u))
+    // A square from 4 to 12 with a side of 1: a stroke of 1 along the square from 4.5 to 11.5.
+    drawRect(color, Offset(4.5f * u, 4.5f * u), Size(7 * u, 7 * u), style = Stroke(u))
 }
 
 private fun DrawScope.restoreGlyph(color: Color) {
     val u = unit()
-    drawRect(color, Offset(6 * u, 6 * u), Size(4 * u, 4 * u), style = Stroke(2 * u))
+    // The window in front, a square of 6 at the bottom left, and the corner of the one behind it, at half its color.
+    drawRect(color, Offset(4.5f * u, 6.5f * u), Size(5 * u, 5 * u), style = Stroke(u))
+    val behind = Path().apply {
+        moveTo(6 * u, 4 * u)
+        lineTo(12 * u, 4 * u)
+        lineTo(12 * u, 10 * u)
+        lineTo(11 * u, 10 * u)
+        lineTo(11 * u, 5 * u)
+        lineTo(6 * u, 5 * u)
+        close()
+    }
+    drawPath(behind, color.copy(alpha = color.alpha * 0.5f))
 }
 
 private fun DrawScope.closeGlyph(color: Color) {
     val u = unit()
-    // Two strokes from corner to corner of the square from 4 to 12, square at their ends.
-    val stroke = 1.5f * u
-    val inset = 4 * u + stroke / 2 / Math.sqrt(2.0).toFloat()
+    // Two strokes of 1.25 from corner to corner of the square from 4 to 12, cut square at their ends.
+    val stroke = 1.25f * u
+    val inset = 4.354f * u
     val far = 16 * u - inset
-    drawLine(color, Offset(inset, inset), Offset(far, far), stroke, StrokeCap.Square)
-    drawLine(color, Offset(far, inset), Offset(inset, far), stroke, StrokeCap.Square)
+    drawLine(color, Offset(inset, inset), Offset(far, far), stroke, StrokeCap.Butt)
+    drawLine(color, Offset(far, inset), Offset(inset, far), stroke, StrokeCap.Butt)
 }
 
 /** The padding between the buttons on a side of the title bar and the edge of the window, as libadwaita's header bar has. */
