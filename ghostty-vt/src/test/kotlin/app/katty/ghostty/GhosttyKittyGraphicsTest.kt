@@ -359,7 +359,10 @@ class GhosttyKittyGraphicsTest {
     fun aTemporaryFileMustBeInTheDirectoryTheHostGave() {
         val directory = java.nio.file.Files.createTempDirectory("tty-medium").toRealPath().toFile().apply { deleteOnExit() }
         val inside = java.io.File(directory, "tty-graphics-protocol-1.rgba").apply { writeBytes(rgba) }
-        val outside = java.io.File.createTempFile("tty-graphics-protocol-2", ".rgba").apply { deleteOnExit(); writeBytes(rgba) }
+        // Not in the temporary directory of the system: libghostty takes any file of /tmp and /dev/shm, as Kitty does, and that is the one of
+        // Linux. The folder of the build is in neither.
+        val elsewhere = java.nio.file.Files.createDirectories(java.nio.file.Path.of("build", "kitty-outside")).toRealPath()
+        val outside = java.nio.file.Files.createTempFile(elsewhere, "tty-graphics-protocol-2", ".rgba").toFile().apply { deleteOnExit(); writeBytes(rgba) }
         terminal.setKittyImageMediums(file = false, temporaryDirectory = directory.path, sharedMemory = false)
 
         terminal.vtWrite("\u001b_Ga=T,t=t,f=32,s=2,v=2,i=2;${path(outside)}\u001b\\")

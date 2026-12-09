@@ -133,9 +133,10 @@ val ghosttySubmodule = rootProject.layout.projectDirectory.dir("ghostty")
  * @property library Where `zig build` puts the library in its install prefix, as a pattern: the file that carries its version, not the links
  *   to it nor the static library.
  * @property extension The extension of the library, which NativeLibrary asks for.
+ * @property abi What follows the system in Zig's target, if anything: its C library and the oldest version of it that the library runs with.
  */
-data class NativePlatform(val os: String, val arch: String, val library: String, val extension: String) {
-    val zigTarget get() = "$arch-$os"
+data class NativePlatform(val os: String, val arch: String, val library: String, val extension: String, val abi: String = "") {
+    val zigTarget get() = "$arch-$os$abi"
     val resourceFolder get() = "$os-$arch"
     val zigExecutable get() = if (os == "windows") "zig.exe" else "zig"
 
@@ -151,6 +152,9 @@ data class NativePlatform(val os: String, val arch: String, val library: String,
                 system.startsWith("Mac") -> NativePlatform("macos", arch, "lib/libghostty-vt.*.*.*.dylib", "dylib")
                 // A DLL is put in bin/, next to the programs that would use it, and has no version in its name.
                 system.startsWith("Windows") -> NativePlatform("windows", arch, "bin/ghostty-vt.dll", "dll")
+                // Zig takes musl for a bare Linux target, which a JVM linked with glibc cannot load. The glibc is the oldest that KaTTY runs with:
+                // the library is linked against its symbols, so that it loads on the distributions that have it or a later one.
+                system.startsWith("Linux") -> NativePlatform("linux", arch, "lib/libghostty-vt.so.*.*.*", "so", abi = "-gnu.2.28")
                 else -> throw GradleException("libghostty-vt is not built for $system yet")
             }
         }

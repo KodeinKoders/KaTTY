@@ -72,7 +72,7 @@ internal fun removeLeftoverExtractions(parent: Path) {
 }
 
 /**
- * Loads the libghostty-vt library bundled in the jar (a dylib on macOS, a DLL on Windows), once.
+ * Loads the libghostty-vt library bundled in the jar (a dylib on macOS, a DLL on Windows, a shared object on Linux), once.
  *
  * The jextract-generated bindings look their functions up with `SymbolLookup.loaderLookup()`, which
  * only sees libraries loaded with `System.load`. Every class that calls into the bindings must
@@ -108,6 +108,7 @@ internal object NativeLibrary {
         val (os, extension) = when {
             "mac" in system -> "macos" to "dylib"
             "windows" in system -> "windows" to "dll"
+            "linux" in system -> "linux" to "so"
             else -> throw unsupported()
         }
         val arch = when (System.getProperty("os.arch").lowercase()) {
@@ -129,11 +130,27 @@ internal object NativeLibrary {
         // the fingerprint: another build of the same commit is another file), which every run (and every test) of the same library uses again.
         // macOS cleans its temporary directory of what is not used for days: it is then extracted again.
         val temporary = Path.of(System.getProperty("java.io.tmpdir"))
-        val file = extractLibrary(bytes, sha256(bytes), temporary, library)
+        val hash = sha256(bytes)
+        val file = extractLibrary(bytes, hash, temporary, library)
         removeLeftoverExtractions(temporary)
 
-        System.load(file.toAbsolutePath().toString())
-        logger.debug("Loaded libghostty-vt from {}", file)
+        val loaded = try {
+            System.load(file.toAbsolutePath().toString())
+            file
+        } catch (e: UnsatisfiedLinkError) {
+            // A temporary directory that is mounted noexec (a hardened Linux) cannot hold a library that is loaded: it is extracted to the
+            // user's cache instead. The first error is the one that is told when that fails too.
+            val cache = userCache() ?: throw e
+            logger.info("Could not load libghostty-vt from {}, extracting it to {}: {}", file, cache, e.message)
+            val again = extractLibrary(bytes, hash, cache, library)
+            try {
+                System.load(again.toAbsolutePath().toString())
+            } catch (second: UnsatisfiedLinkError) {
+                throw e.apply { addSuppressed(second) }
+            }
+            again
+        }
+        logger.debug("Loaded libghostty-vt from {}", loaded)
 
         installPngDecoder()
     }
@@ -212,6 +229,14 @@ internal object NativeLibrary {
                 reader.dispose()
             }
         }
+    }
+
+    // The user's cache, as XDG names it (`~/.cache/katty`), or null when there is no home.
+    private fun userCache(): Path? {
+        val base = System.getenv("XDG_CACHE_HOME")?.takeIf { it.startsWith("/") }?.let(Path::of)
+            ?: System.getProperty("user.home")?.takeIf { it.isNotEmpty() }?.let { Path.of(it, ".cache") }
+            ?: return null
+        return base.resolve("katty")
     }
 
     private fun unsupported() = UnsupportedOperationException(
