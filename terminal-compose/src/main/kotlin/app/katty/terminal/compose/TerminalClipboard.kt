@@ -3,7 +3,10 @@ package app.katty.terminal.compose
 import androidx.compose.ui.platform.Clipboard
 import app.katty.terminal.TerminalMouseButton
 import app.katty.terminal.TerminalSelectionAdjust
+import java.awt.Toolkit
+import java.awt.datatransfer.Clipboard as AwtClipboard
 import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
 import java.awt.event.KeyEvent as AwtKeyEvent
 
@@ -15,6 +18,8 @@ internal enum class ClipboardShortcut {
 internal val isMac: Boolean = System.getProperty("os.name").orEmpty().startsWith("Mac")
 
 internal val isWindows: Boolean = System.getProperty("os.name").orEmpty().startsWith("Windows")
+
+internal val isLinux: Boolean = System.getProperty("os.name").orEmpty().startsWith("Linux")
 
 /**
  * The keys that copy and paste: Command and C or V on macOS, and Control and Shift and C or V elsewhere, where Control and C
@@ -57,10 +62,43 @@ internal fun selectionAdjustment(key: KeyInfo): TerminalSelectionAdjust? {
  *
  * Every terminal has one of its own, unless the host gives them the same: then what is selected in one is pasted by the middle click of
  * another. It is used from the UI thread.
+ *
+ * **On Linux it is the system's PRIMARY selection** ([system], AWT's `Toolkit.getSystemSelection`, which X11 has): what is selected in a
+ * terminal is pasted by the middle click of another application, and what is selected in another application by the middle click of a
+ * terminal, so every terminal shares it whatever the host gives. macOS and Windows have none, and keep the text here.
  */
-public class TerminalPrimarySelection {
-    /** The text, `null` until something was selected. */
-    public var text: String? = null
+public class TerminalPrimarySelection internal constructor(private val system: AwtClipboard?) {
+    public constructor() : this(systemSelection())
+
+    private var own: String? = null
+
+    /** The text, `null` until something was selected (on Linux, while the selection of the system has no text). */
+    public var text: String?
+        get() = if (system == null) own else readText(system)
+        set(value) {
+            own = value
+            if (value != null && system != null) {
+                try {
+                    system.setContents(StringSelection(value), null)
+                } catch (_: IllegalStateException) {
+                    // Another thread of AWT has the selection for a moment: what is kept here is still pasted by the terminals.
+                }
+            }
+        }
+
+    private fun readText(selection: AwtClipboard): String? = try {
+        if (selection.isDataFlavorAvailable(DataFlavor.stringFlavor)) selection.getData(DataFlavor.stringFlavor) as? String else null
+    } catch (_: Exception) {
+        // IllegalStateException while it is busy, UnsupportedFlavorException or IOException when its owner changed meanwhile.
+        own
+    }
+}
+
+// The PRIMARY selection of X11, on Linux only: a test or a host may make a [TerminalPrimarySelection] where AWT has no display.
+private fun systemSelection(): AwtClipboard? = if (!isLinux) null else try {
+    Toolkit.getDefaultToolkit().systemSelection
+} catch (_: java.awt.HeadlessException) {
+    null
 }
 
 /**

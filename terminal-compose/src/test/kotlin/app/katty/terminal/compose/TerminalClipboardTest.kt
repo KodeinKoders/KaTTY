@@ -94,4 +94,26 @@ class TerminalClipboardTest {
         assertEquals(false, middleClickPastes(press(TerminalMouseButton.RIGHT), mouseTracking = false))
         assertEquals(false, middleClickPastes(press(TerminalMouseButton.MIDDLE, kind = PointerInfo.Kind.RELEASE), mouseTracking = false))
     }
+
+    @Test
+    fun theSelectionOfTheSystemIsWrittenAndReadWhereThereIsOne() {
+        // AWT's own clipboard class, as X11's PRIMARY is given on Linux.
+        val system = java.awt.datatransfer.Clipboard("PRIMARY")
+        val selection = TerminalPrimarySelection(system)
+
+        selection.text = "selected in the terminal"
+        assertEquals("selected in the terminal", system.getData(java.awt.datatransfer.DataFlavor.stringFlavor))
+
+        system.setContents(java.awt.datatransfer.StringSelection("selected in another application"), null)
+        assertEquals("selected in another application", selection.text, "What the middle click pastes")
+    }
+
+    @Test
+    fun withoutASelectionOfTheSystemTheTextIsKeptHere() {
+        val selection = TerminalPrimarySelection(null)
+        assertNull(selection.text)
+
+        selection.text = "selected"
+        assertEquals("selected", selection.text)
+    }
 }
