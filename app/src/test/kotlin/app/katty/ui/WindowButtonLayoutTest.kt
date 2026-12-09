@@ -27,6 +27,18 @@ class WindowButtonLayoutTest {
     }
 
     @Test
+    fun theThreeButtonsAreAlwaysThereOnTheSideOfTheCloseButton() {
+        val right = WindowButtonLayout(emptyList(), listOf(MINIMIZE, MAXIMIZE, CLOSE))
+        assertEquals(right, parseButtonLayout("'appmenu:close'").withAllButtons())
+        assertEquals(right, parseButtonLayout("':maximize,close'").withAllButtons())
+        assertEquals(right, parseButtonLayout("''").withAllButtons())
+        assertEquals(right, parseButtonLayout("appmenu").withAllButtons())
+        assertEquals(WindowButtonLayout(listOf(CLOSE, MINIMIZE, MAXIMIZE), emptyList()), parseButtonLayout("'close:'").withAllButtons())
+        assertEquals(WindowButtonLayout(listOf(CLOSE, MAXIMIZE, MINIMIZE), emptyList()), parseButtonLayout("close,maximize,minimize:").withAllButtons())
+        assertEquals(WindowButtonLayout(listOf(MINIMIZE), listOf(MAXIMIZE, CLOSE)), parseButtonLayout("minimize:close").withAllButtons())
+    }
+
+    @Test
     fun anEmptyLayoutHasNoButtonAndOneWithNoColonIsTheLeftSide() {
         assertEquals(WindowButtonLayout(emptyList(), emptyList()), parseButtonLayout("''"))
         assertEquals(WindowButtonLayout(listOf(CLOSE), emptyList()), parseButtonLayout("close"))

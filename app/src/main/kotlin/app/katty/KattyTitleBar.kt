@@ -15,6 +15,7 @@ import app.katty.ui.KattyIcon
 import app.katty.ui.WindowButtonLayout
 import app.katty.ui.WindowControls
 import app.katty.ui.windowControlsEdge
+import app.katty.ui.withAllButtons
 import java.awt.Frame
 import java.awt.event.WindowEvent
 import org.jetbrains.jewel.foundation.theme.JewelTheme
@@ -30,15 +31,15 @@ import org.jetbrains.jewel.window.styling.TitleBarIcons
 import org.jetbrains.jewel.window.styling.TitleBarMetrics
 import org.jetbrains.jewel.window.styling.TitleBarStyle
 
-/** The buttons of the windows, as the desktop lays them out: what Linux's title bars draw ([KattyTitleBar]). */
+/** The buttons of the windows, on the side where the desktop puts them, all three of them: what Linux's title bars draw ([KattyTitleBar]). */
 internal object WindowButtons {
     /** The layout in use, [WindowButtonLayout.DEFAULT] until the desktop has been asked. */
     var layout: WindowButtonLayout by mutableStateOf(WindowButtonLayout.DEFAULT)
         private set
 
-    /** Asks the desktop again, for a setting that changed: it may start a program, not on the UI thread. */
+    /** Asks the desktop again, for a setting that changed: it may start a program, not on the UI thread. The three buttons are always there. */
     fun refresh() {
-        layout = desktopIntegration.windowButtonLayout()
+        layout = desktopIntegration.windowButtonLayout().withAllButtons()
     }
 }
 

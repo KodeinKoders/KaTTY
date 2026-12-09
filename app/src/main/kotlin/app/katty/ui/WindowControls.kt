@@ -61,6 +61,23 @@ fun parseButtonLayout(text: String): WindowButtonLayout {
     return if (colon < 0) WindowButtonLayout(side(layout), emptyList()) else WindowButtonLayout(side(layout.substring(0, colon)), side(layout.substring(colon + 1)))
 }
 
+/**
+ * This layout with the three buttons, which KaTTY always shows (the user's choice: GNOME shows only the close button by default): the ones it lacks
+ * are added on the side of the close button (the right when it has none), the minimize and maximize buttons before it on the right and after it on
+ * the left, and the ones it has stay where they are.
+ */
+fun WindowButtonLayout.withAllButtons(): WindowButtonLayout {
+    val missing = WindowButton.entries.filter { it !in start && it !in end }
+    if (missing.isEmpty()) return this
+    val left = WindowButton.CLOSE in start || WindowButton.CLOSE !in end && start.isNotEmpty() && end.isEmpty()
+    return if (left) {
+        copy(start = start + missing.sortedBy { if (it == WindowButton.CLOSE) -1 else it.ordinal })
+    } else {
+        val (close, others) = missing.partition { it == WindowButton.CLOSE }
+        copy(end = others + end + close)
+    }
+}
+
 // What a button takes in the title bar, and the round pastille in its middle, as libadwaita draws them (a 16 px symbolic icon with 4 px around it).
 private val BUTTON_SIZE = 34.dp
 private val PASTILLE_SIZE = 24.dp
