@@ -190,10 +190,10 @@ class GitTreeWatcherEachFolderTest : GitTreeWatcherTest() {
 
         watcher.watch(tree(repo)) {}!!
 
+        // Git may fail to say what it ignores the first time it runs on a machine: it is asked again.
+        val watched = listOf(repo, repo.resolve("src/main/deep"), repo.resolve(".git"), repo.resolve(".git/refs/heads"))
+        awaitUntil("the folders that git does not ignore are watched") { watcher.registeredFolders().containsAll(watched) }
         val folders = watcher.registeredFolders()
-        for (folder in listOf(repo, repo.resolve("src/main/deep"), repo.resolve(".git"), repo.resolve(".git/refs/heads"))) {
-            assertTrue(folder in folders, "$folder is watched")
-        }
         for (folder in listOf(repo.resolve("build"), repo.resolve("build/classes"), repo.resolve(".git/objects"), repo.resolve(".git/objects/ab"))) {
             assertFalse(folder in folders, "$folder is not watched")
         }

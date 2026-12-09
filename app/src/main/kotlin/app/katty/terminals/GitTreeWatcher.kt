@@ -574,10 +574,11 @@ internal class GitTreeWatcher(
         private val KINDS = arrayOf<WatchEvent.Kind<*>>(ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE)
 
         // How long the folders of a tree wait to be looked for again after one changed (a checkout makes many at once), the least time between two
-        // looks, and when to ask git again which folders it ignores after it could not say.
+        // looks, and when to ask git again which folders it ignores after it could not say: as often as the tree is read meanwhile, since the first
+        // git of a machine may fail once (seen on CI's macOS, the reason not known).
         private const val RECONCILE_DELAY_MS = 150L
         private const val RECONCILE_INTERVAL_MS = 1_000L
-        private const val UNKNOWN_RETRY_MS = 60_000L
+        private const val UNKNOWN_RETRY_MS = 5_000L
 
         // What git keeps in a git directory that says what the status is. `FETCH_HEAD` and `packed-refs` move the upstream, which is how far the
         // branch is ahead or behind, `info` has the `exclude` of the repository; the others say what git is in the middle of.
