@@ -207,6 +207,24 @@ class KeyTranslatorTest {
     }
 
     @Test
+    fun theAltOfWindowsIsSentFromThePressSinceNoCharacterComes() {
+        // What AWT gives on Windows for Alt+B (measured in a Windows 11 VM, US layout): the press and the release of B with Alt, and no
+        // KEY_TYPED. Taken for text to come, it sent nothing.
+        val keys = KeyTranslator(TerminalOptionAsAlt.NONE, mac = false)
+        val alt = InputEvent.ALT_DOWN_MASK
+
+        keys.translate(keyInfo(PRESSED, KeyEvent.VK_ALT, modifiers = alt, location = KeyEvent.KEY_LOCATION_LEFT))
+        assertEquals(
+            KeyInput(TerminalKey.B, mods = setOf(TerminalModifier.ALT), text = "b", unshiftedCodepoint = 'b'.code),
+            keys.translate(keyInfo(PRESSED, KeyEvent.VK_B, 'b', alt)),
+        )
+        assertEquals(
+            KeyInput(TerminalKey.B, TerminalKeyAction.RELEASE, setOf(TerminalModifier.ALT), unshiftedCodepoint = 'b'.code),
+            keys.translate(keyInfo(RELEASED, KeyEvent.VK_B, 'b', alt)),
+        )
+    }
+
+    @Test
     fun onlyTheOptionKeyThatWasAskedForIsAlt() {
         val option = InputEvent.ALT_DOWN_MASK
         val left = KeyTranslator(TerminalOptionAsAlt.LEFT, mac = true)
