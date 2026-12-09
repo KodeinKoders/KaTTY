@@ -494,13 +494,17 @@ private fun DrawScope.drawCursor(frame: TerminalFrame, typography: TerminalTypog
                 }
             }
         }
-        TerminalCursorShape.BLOCK_HOLLOW -> drawRoundRect(
-            color,
-            Offset(left + 0.5f, top + 0.5f),
-            Size(width - 1f, typography.cellHeight - 1f),
-            cornerRadius = CornerRadius.Zero,
-            style = Stroke(width = max(1f, round(typography.cellHeight / 16f))),
-        )
+        TerminalCursorShape.BLOCK_HOLLOW -> {
+            // A stroke is centered on its path: inset by half of it, its edges are whole pixels inside the cell, whether it is odd or even.
+            val stroke = max(1f, round(typography.cellHeight / 16f))
+            drawRoundRect(
+                color,
+                Offset(left + stroke / 2, top + stroke / 2),
+                Size(width - stroke, typography.cellHeight - stroke),
+                cornerRadius = CornerRadius.Zero,
+                style = Stroke(width = stroke),
+            )
+        }
         TerminalCursorShape.BAR -> drawRect(color, Offset(left, top), Size(thickness, typography.cellHeight))
         TerminalCursorShape.UNDERLINE -> drawRect(
             color,

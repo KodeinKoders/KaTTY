@@ -2,13 +2,12 @@
 
 package app.katty.terminal.compose
 
-import androidx.compose.ui.graphics.asSkiaBitmap
-
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -27,6 +26,7 @@ import app.katty.terminal.TerminalRowId
 import app.katty.terminal.TerminalSearchMatch
 import app.katty.terminal.TerminalStyle
 import app.katty.terminal.TerminalUnderline
+import app.katty.terminal.suspendedExitCode
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -550,7 +550,10 @@ class TerminalViewTest {
 
         val hollow = render("cursor-hollow", frame, focused = false)
         assertEquals(BACKGROUND.rgb, hollow.center(5, 0), "Without the focus the block is an outline")
-        assertEquals(FOREGROUND.rgb, hollow.pixel((5 * hollow.typography.cellWidth).toInt() + 1, 4), "Its edge is drawn")
+        // The cursor's left edge, as the view rounds it, and the pixel inside it.
+        val edge = kotlin.math.round(5 * hollow.typography.cellWidth).toInt()
+        assertEquals(FOREGROUND.rgb, hollow.pixel(edge, 4), "Its edge is drawn")
+        assertEquals(BACKGROUND.rgb, hollow.pixel(edge - 1, 4), "Its edge is in its cell")
 
         for (shape in shapes - TerminalCursorShape.BLOCK) {
             render("cursor-${shape.name.lowercase()}", frame.copy(cursor = frame.cursor.copy(shape = shape)))
@@ -918,7 +921,7 @@ class TerminalViewTest {
 
     @Test
     fun aCommandThatWasStoppedIsYellowAndNotRed() {
-        val frame = frame(30, List(4) { row(30) }).copy(commandMarks = listOf(mark(1, 0, 1, 146)), stoppedColor = TerminalColor(0xC0C000))
+        val frame = frame(30, List(4) { row(30) }).copy(commandMarks = listOf(mark(1, 0, 1, suspendedExitCode)), stoppedColor = TerminalColor(0xC0C000))
 
         val rendered = render("command-marks-stopped", frame, commandMarkGutter = 5.dp)
         val stopped = rendered.bar(0)
