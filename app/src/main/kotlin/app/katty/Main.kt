@@ -48,6 +48,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import org.jetbrains.jewel.window.DecoratedWindow
 import org.slf4j.LoggerFactory
 
@@ -124,10 +125,9 @@ private fun ApplicationScope.Katty(store: KattyStore, file: StateFile, directori
     // The board in a window of its own, when it was asked for; the main window is told what is clicked there through the bridge.
     val bridge = remember { WindowBridge() }
     // Once, whichever asks first: the window's close button, or the system's Quit (⌘Q, the Dock, logging out), which ends the process after it.
-    val quitting = remember { booleanArrayOf(false) }
+    val quitting = remember { AtomicBoolean(false) }
     val quit = { relaunch: Boolean ->
-        if (!quitting[0]) {
-            quitting[0] = true
+        if (quitting.compareAndSet(false, true)) {
             flushWindow()
             bridge.flushBoardWindow?.invoke()
             persistence.flush()
@@ -141,6 +141,27 @@ private fun ApplicationScope.Katty(store: KattyStore, file: StateFile, directori
         }
     }
     val latestQuit = rememberUpdatedState(quit)
+    // A process that is ended by a signal (SIGTERM: a logout on Linux, `kill`, systemd) writes what quitting writes, without asking nor
+    // installing an update: the hooks of the JVM run then, and an ordinary quit has done it already.
+    DisposableEffect(Unit) {
+        val hook = Thread({
+            if (quitting.compareAndSet(false, true)) {
+                logger.info("Ended by the system: saving what quitting saves")
+                runCatching { flushWindow() }
+                runCatching { bridge.flushBoardWindow?.invoke() }
+                runCatching { persistence.flush() }
+                runCatching { registry.close() }
+            }
+        }, "katty-shutdown")
+        Runtime.getRuntime().addShutdownHook(hook)
+        onDispose {
+            try {
+                Runtime.getRuntime().removeShutdownHook(hook)
+            } catch (_: IllegalStateException) {
+                // The JVM is shutting down already, and runs it.
+            }
+        }
+    }
     // Quitting asks first, in the main window, when programs or agents would be stopped: from the close button and from the system's Quit alike.
     val quitScope = rememberCoroutineScope()
     val requestQuit: (relaunch: Boolean, answer: (Boolean) -> Unit) -> Unit = { relaunch, answer ->
