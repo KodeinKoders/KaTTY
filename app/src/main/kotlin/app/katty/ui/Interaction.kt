@@ -60,7 +60,10 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.watchDou
             val event = awaitPointerEvent(PointerEventPass.Initial)
             if (event.type != PointerEventType.Press || event.button != PointerButton.Primary) continue
             val change = event.changes.first()
-            val second = change.uptimeMillis - lastTime <= DOUBLE_CLICK_MS && (change.position - lastPosition).getDistance() <= DOUBLE_CLICK_SLOP_PX
+            // No click before is no second one: the time since [Long.MIN_VALUE] overflows, and the first click near the corner of a small
+            // element (a short title) was taken for a double click.
+            val second = lastTime != Long.MIN_VALUE && change.uptimeMillis - lastTime <= DOUBLE_CLICK_MS &&
+                (change.position - lastPosition).getDistance() <= DOUBLE_CLICK_SLOP_PX
             if (second) {
                 // Another two clicks are needed for the next one.
                 lastTime = Long.MIN_VALUE
