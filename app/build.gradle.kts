@@ -596,6 +596,8 @@ val usageDescriptions = mapOf(
 // The tests that do not run on Windows, and why: the others run there, their scripts with TestProgram of terminal's test fixtures, and their
 // shell PowerShell where they need a real one (TestShells.kt).
 val notOnWindows = mapOf(
+    // Windows watches a tree whole (FILE_TREE): the watch of each folder is Linux's, and was not run in the Windows VM.
+    "app.katty.terminals.GitTreeWatcherEachFolderTest" to "the watch of each folder of a tree, which only Linux uses",
     // The updates of macOS: its bundle and the tools that check and swap it (Windows has its own, WindowsInstallationTest).
     "app.katty.update.BundleSwapTest" to "macOS's renamex_np, and a finisher in sh",
     "app.katty.update.ManagedPreferencesTest" to "the managed preferences of macOS (CFPreferences)",
@@ -617,10 +619,6 @@ val notOnLinux = mapOf(
     "app.katty.update.RunningBundleTest" to "the paths of a bundle of macOS",
     "app.katty.update.UpdateVerifierTest" to "codesign, hdiutil and spctl of macOS",
     "app.katty.update.UpdaterTest.aNewerVersionIsDownloadedAndInstalledOnQuit" to "a bundle of macOS swapped by renamex_np",
-    // The JetBrains Runtime of Linux refuses ExtendedWatchEventModifier.FILE_TREE: only the root of a tree is watched, and it is read every 5 s.
-    "app.katty.terminals.GitTreeWatcherTest.anEditDeepInTheTreeIsTold" to "a watch of all the folders of a tree",
-    "app.katty.terminals.GitTreeWatcherTest.whatGitDoesIsToldAndWhatSaysNothingOfTheStatusIsNot" to "a watch of all the folders of a tree",
-    "app.katty.terminals.GitTreeWatcherTest.whatGitDoesInALinkedTreeIsTold" to "a watch of all the folders of a tree",
 )
 
 tasks.test {

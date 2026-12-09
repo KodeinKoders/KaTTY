@@ -23,6 +23,26 @@ public data class GitChanges(val staged: Int = 0, val modified: Int = 0, val unt
 public data class GitStatusReading(val changes: GitChanges, val ahead: Int? = null, val behind: Int? = null, val upstream: String? = null)
 
 /**
+ * The folders that git ignores, from what `git status --porcelain=v2 -z --ignored=matching` printed: each folder that an ignore rule names
+ * (`! build/`, with a slash at its end), not one that only holds ignored files (which a new file there would change the status of: `git ls-files
+ * --ignored --directory` gives it), nor one that holds a file that git tracks (its ignored files and folders are given instead). The paths are
+ * relative to the root of the tree, as git writes them with `-z`: not quoted. The original path of a rename (`2`) is a field of its own, skipped.
+ */
+public fun parseIgnoredFolders(output: String): List<String> {
+    val fields = output.split('\u0000')
+    val folders = ArrayList<String>()
+    var i = 0
+    while (i < fields.size) {
+        val field = fields[i++]
+        when {
+            field.startsWith("2 ") -> i++
+            field.startsWith("! ") && field.endsWith('/') && field.length > 3 -> folders += field.substring(2, field.length - 1)
+        }
+    }
+    return folders
+}
+
+/**
  * Reads what `git status --porcelain=v2 --branch` printed: `# branch.upstream` and `# branch.ab +N -M` for the upstream (the name without the
  * counts is an upstream that is gone, which is no upstream), a line for each file that is not clean (`1` and
  * `2`, whose two letters say what is staged and what is modified, `.` for nothing; `u`, unmerged; `?`, untracked), and nothing for the others.
@@ -97,6 +117,19 @@ public object GitStatusReader {
         val command = listOf(git, "-c", "gc.auto=0", "--no-optional-locks", "status", "--porcelain=v2", "--branch")
         val result = runner.run(command, tree, timeoutMs) ?: return null
         return if (result.exitCode == 0) parseGitStatus(result.output) else null
+    }
+
+    /**
+     * The folders of the repository at [directory] that git ignores (see [parseIgnoredFolders]), as paths under [directory]: what a watch of the
+     * tree can leave out, since nothing that happens in them changes what `git status` says. `null` when there is no git or it failed. [directory]
+     * is the root of a working tree; a repository inside it (a submodule) is not looked into.
+     */
+    public fun ignoredFolders(directory: Path, runner: CommandRunner = ProcessCommandRunner, timeoutMs: Long = TIMEOUT_MS, git: String? = gitExecutable()): List<Path>? {
+        git ?: return null
+        // `-unormal`: a setting that shows no untracked file cannot be combined with the ignored ones.
+        val command = listOf(git, "-c", "gc.auto=0", "--no-optional-locks", "status", "--porcelain=v2", "-z", "--ignored=matching", "-unormal", "--no-renames")
+        val result = runner.run(command, directory, timeoutMs) ?: return null
+        return if (result.exitCode == 0) parseIgnoredFolders(result.output).map(directory::resolve) else null
     }
 
     internal fun findGit(path: String, developerDirectory: () -> String? = ::developerDirectory): String? {

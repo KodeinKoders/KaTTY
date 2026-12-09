@@ -115,8 +115,6 @@ internal class GitTrees(
                 watching?.close()
                 return@launch
             }
-            // Without a watch of all its folders, an edit is only seen by reading again.
-            val timerMs = if (watching?.recursive == true) safetyMs else POLL_MS
             var slowReads = 0
             var lastRead = 0L
             while (true) {
@@ -136,7 +134,8 @@ internal class GitTrees(
                     slowReads = 0
                 }
                 // What the file system tells, or the timer. A tree that is too slow only answers the timer and the terminals.
-                withTimeoutOrNull(timerMs) {
+                // Without a watch of all its folders, an edit is only seen by reading again: a watch may lose them, when a tree grows too big.
+                withTimeoutOrNull(if (watching?.recursive == true) safetyMs else POLL_MS) {
                     while (true) {
                         entry.wake.receive()
                         if (slowReads < SLOW_READS || entry.asked.get()) break

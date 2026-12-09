@@ -167,6 +167,41 @@ class GitStatusTest {
     }
 
     @Test
+    fun theIgnoredFoldersAreTheHighestOnesThatHoldNothingTracked() {
+        // Folders that a rule names; an ignored file; the files of a tree; a rename, whose original path is a field of its own.
+        assertEquals(
+            listOf("build", "src/build", "x/node_modules"),
+            parseIgnoredFolders(
+                "! build/\u0000! logs/a.log\u0000? new.txt\u00001 .M N... 100644 100644 100644 abc abc a.txt\u0000" +
+                    "2 R. N... 100644 100644 100644 abc abc R100 b.txt\u0000! not/a/folder/\u0000! src/build/\u0000! x/node_modules/\u0000",
+            ),
+        )
+        assertEquals(emptyList(), parseIgnoredFolders(""))
+    }
+
+    @Test
+    fun theIgnoredFoldersOfARealTree() {
+        val repo = repository()
+        repo.resolve(".gitignore").writeText("build/\n*.log\n")
+        repo.resolve("build/classes").createDirectories().resolve("A.class").writeText("a")
+        repo.resolve("src/build").createDirectories().resolve("f").writeText("f")
+        repo.resolve("kept/build").createDirectories().resolve("tracked").writeText("t")
+        repo.resolve("kept/build/other").writeText("o")
+        repo.resolve("x.log").writeText("log")
+        // A folder that only holds ignored files is not ignored: a new file there would be untracked.
+        repo.resolve("logs").createDirectories().resolve("a.log").writeText("log")
+        git(repo, "add", ".gitignore")
+        git(repo, "add", "-f", "kept/build/tracked")
+
+        assertEquals(
+            setOf(repo.resolve("build"), repo.resolve("src/build")),
+            GitStatusReader.ignoredFolders(repo, git = git)?.toSet(),
+            "Not a file, nor a folder that holds a tracked file or only ignored files",
+        )
+        assertNull(GitStatusReader.ignoredFolders(root.resolve("plain").createDirectories(), git = git), "Not a repository")
+    }
+
+    @Test
     fun aFolderOutsideARepositoryAndNoGitHaveNoReading() {
         val plain = root.resolve("plain").createDirectories()
 

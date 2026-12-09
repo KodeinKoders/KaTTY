@@ -67,6 +67,26 @@ class GitTreesTest {
         awaitUntil("an edit makes it read again") { reads.get() >= 2 && lease.info.value?.status?.changes?.modified == reads.get() }
     }
 
+    // A tree that grows past what can be watched folder by folder: its watch says so, and it is read on the timer from then on.
+    @Test
+    fun aTreeWhoseWatchStopsHavingAllItsFoldersIsReadOnATimer() {
+        val repo = repository()
+        val recursive = java.util.concurrent.atomic.AtomicBoolean(true)
+        val told = java.util.concurrent.atomic.AtomicReference<() -> Unit>()
+        val lease = trees(watch = { _, onChange ->
+            told.set(onChange)
+            GitTreeWatcher.Watching({ recursive.get() }) {}
+        }).acquire(GitReader.locate(repo)!!)
+        awaitUntil("the tree is read") { lease.info.value?.status != null && told.get() != null }
+
+        recursive.set(false)
+        told.get()()
+        awaitUntil("what the watch says makes it read") { reads.get() >= 2 }
+        val afterTold = reads.get()
+        Thread.sleep(GitTrees.POLL_MS + 1_500)
+        assertTrue(reads.get() > afterTold, "Read again on the timer, not after a minute")
+    }
+
     // A runtime without the class of the watch of all the folders (a bundle made without jdk.unsupported): the tree is still read, on a timer.
     @Test
     fun aTreeWhoseWatchFailsIsStillReadAndReadAgainOnATimer() {
