@@ -227,7 +227,7 @@ class UpdaterTest {
         override fun downloadPath(version: AppVersion): Path = directories.updates.resolve("download-$version").also { Files.createDirectories(it.parent) }
         override fun takeBack(current: AppVersion?): AppVersion? = null
         override fun failure(): InstallFailure? = failure.also { failure = null }
-        override fun stage(download: Path, version: AppVersion) { staged += version }
+        override fun stage(download: Path, version: AppVersion, signature: String?) { staged += version }
         override fun installAtExit(version: AppVersion, relaunch: Boolean) = false
     }
 

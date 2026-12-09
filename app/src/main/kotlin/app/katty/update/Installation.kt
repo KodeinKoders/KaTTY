@@ -34,8 +34,11 @@ internal interface Installation {
     /** The last installation, when it failed: said once, `null` when it did not fail. */
     fun failure(): InstallFailure? = null
 
-    /** Checks [download], the file of [version], and makes it the version that waits; throws [UpdateRejected] when it is refused. */
-    fun stage(download: Path, version: AppVersion)
+    /**
+     * Checks [download], the file of [version], and makes it the version that waits; throws [UpdateRejected] when it is refused. [signature] is the
+     * one that the manifest gives apart from the file ([UpdateTarget.signedApart]), `null` for a file that is signed in itself.
+     */
+    fun stage(download: Path, version: AppVersion, signature: String?)
 
     /**
      * Puts the version that waits in the place of the application, which then exits, and opens it when [relaunch]. Called once everything is saved,
@@ -51,16 +54,17 @@ internal data class InstallFailure(val version: AppVersion?, val reason: String)
 internal fun currentInstallation(directories: KattyDirectories): Installation = when (val target = UpdateTarget.of()) {
     UpdateTarget.MACOS -> MacBundleInstallation(locateBundle(), UpdateVerifier(), directories.updates)
     UpdateTarget.WINDOWS_X64, UpdateTarget.WINDOWS_ARM64 -> WindowsInstallation(target, locateWindowsInstallation(), MsiVerifier(), directories.updates)
+    UpdateTarget.LINUX_X64, UpdateTarget.LINUX_ARM64 -> LinuxInstallation(target, locateLinuxInstallation(), directories.updates)
     null -> NoInstallation
 }
 
-/** A system that KaTTY does not update (Linux). */
+/** A system that KaTTY does not update (another Unix, Windows on x86). */
 internal object NoInstallation : Installation {
     override val target: UpdateTarget? = null
     override val unavailable = UpdateUnavailable.NOT_PACKAGED
     override fun downloadPath(version: AppVersion): Path = throw UnsupportedOperationException()
     override fun takeBack(current: AppVersion?): AppVersion? = null
-    override fun stage(download: Path, version: AppVersion) = throw UnsupportedOperationException()
+    override fun stage(download: Path, version: AppVersion, signature: String?) = throw UnsupportedOperationException()
     override fun installAtExit(version: AppVersion, relaunch: Boolean) = false
 }
 
@@ -93,7 +97,7 @@ internal class MacBundleInstallation(
         return null
     }
 
-    override fun stage(download: Path, version: AppVersion) {
+    override fun stage(download: Path, version: AppVersion, signature: String?) {
         val installed = bundle as? BundleLocation.Installed ?: throw UpdateRejected("the application cannot update itself")
         verifier.verifyAndStage(download, version, installed.staged)
         logger.info("KaTTY {} is ready in {}", version, installed.staged)

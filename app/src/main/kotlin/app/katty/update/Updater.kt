@@ -232,7 +232,7 @@ internal class Updater(
                         _state.value = UpdateState.Downloading(version, percent / 100f)
                     }
                 }
-                installation.stage(file, version)
+                installation.stage(file, version, manifest.signature)
                 _state.value = UpdateState.Ready(version, manifest.notes)
             } catch (e: Exception) {
                 logger.warn("Could not download KaTTY {}", version, e)

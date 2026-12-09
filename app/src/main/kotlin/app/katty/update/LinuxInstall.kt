@@ -42,7 +42,7 @@ internal data class LinuxCopy(val folder: Path, val version: AppVersion?) {
     val icon: Path get() = folder.resolve("lib").resolve("KaTTY.png")
 }
 
-private fun launcherOf(folder: Path): Path = folder.resolve("bin").resolve("KaTTY")
+internal fun launcherOf(folder: Path): Path = folder.resolve("bin").resolve("KaTTY")
 
 /** The copy of KaTTY in [folder], `null` when it holds none: its launcher and the configuration that jpackage writes, which has its version. */
 internal fun linuxCopyOf(folder: Path): LinuxCopy? {
@@ -285,12 +285,15 @@ internal fun deleteTree(path: Path) {
     })
 }
 
-/** What the process that outlives KaTTY does once it has exited: open the installed copy, or remove the installation. */
+/** What the process that outlives KaTTY does once it has exited: open the installed copy, remove the installation, or finish an update. */
 internal sealed interface LinuxExitStep {
     data class Open(val launcher: Path) : LinuxExitStep
 
     /** The folder of the application, and its menu entry when it is KaTTY's ([desktopEntryLaunches]). */
     data class Remove(val folder: Path, val desktopEntry: Path?) : LinuxExitStep
+
+    /** The previous version, which an update put aside ([old]), is deleted, and the new one opened when [launcher] is given. */
+    data class Replace(val old: Path, val launcher: Path?) : LinuxExitStep
 }
 
 /**
@@ -312,11 +315,15 @@ internal fun startLinuxFinisher(pid: Long, step: LinuxExitStep, log: Path, shell
         case "${'$'}3" in
             open) trap - HUP; echo "Opening ${'$'}4"; exec "${'$'}4" </dev/null >/dev/null 2>&1 ;;
             remove) echo "Removing ${'$'}4"; rm -rf -- "${'$'}4"; if [ -n "${'$'}5" ]; then rm -f -- "${'$'}5"; fi ;;
+            replace)
+                echo "Deleting the previous version, ${'$'}4"; rm -rf -- "${'$'}4"
+                if [ -n "${'$'}5" ]; then trap - HUP; echo "Opening ${'$'}5"; exec "${'$'}5" </dev/null >/dev/null 2>&1; fi ;;
         esac
     """.trimIndent()
     val arguments = when (step) {
         is LinuxExitStep.Open -> listOf("open", step.launcher.toString())
         is LinuxExitStep.Remove -> listOf("remove", step.folder.toString(), step.desktopEntry?.toString().orEmpty())
+        is LinuxExitStep.Replace -> listOf("replace", step.old.toString(), step.launcher?.toString().orEmpty())
     }
     val builder = ProcessBuilder(listOf(shell, "-c", script, "katty-finisher", pid.toString(), waitSeconds.toString()) + arguments)
         .redirectInput(ProcessBuilder.Redirect.from(File("/dev/null")))

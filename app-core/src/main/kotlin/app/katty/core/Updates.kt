@@ -40,7 +40,9 @@ public class AppVersion private constructor(public val numbers: List<Int>) : Com
 /**
  * What the release workflow publishes with the files of a release, as `latest.json`: the version, the page of the release, and for each system
  * where its file is, how big it is and its SHA-256: the disk image of macOS at the top level (`dmg`, `size`, `sha256`, as the first versions read
- * it), and the installers of Windows under `windows`, by processor (`{"x64": {"msi": …, "size": …, "sha256": …}, "arm64": …}`). The application
+ * it), the installers of Windows under `windows`, by processor (`{"x64": {"msi": …, "size": …, "sha256": …}, "arm64": …}`), and the archives of
+ * Linux under `linux`, the same way, with the text of their signature of minisign (`{"x64": {"tarball": …, "size": …, "sha256": …, "minisig": …}}`).
+ * The application
  * reads it at `releases/latest/download/latest.json`, which GitHub sends to the file of the release that is the latest, and which is not its REST
  * API (no limit of requests for an address). [parseManifest] gives what it says for one [UpdateTarget].
  */
@@ -51,6 +53,8 @@ public data class UpdateManifest(
     val size: Long,
     val sha256: String,
     val notes: URI?,
+    /** The text of the file's signature of minisign: the archives of Linux have one, the other files are signed in themselves. */
+    val signature: String? = null,
 )
 
 /** A manifest that is not one: the application says so and installs nothing. */
@@ -58,27 +62,50 @@ public class UpdateManifestException(message: String) : Exception(message)
 
 /** What a system updates itself with: its file in a release, named after the version as the release workflow names it. */
 public enum class UpdateTarget(
-    /** The key of the processor under `windows` in the manifest; `null` for macOS, whose disk image is at the top level. */
-    public val windowsKey: String?,
+    /** The section of the manifest that has its file, by processor (`windows`, `linux`); `null` for macOS, whose disk image is at the top level. */
+    public val section: String?,
+    /** The key of the processor in [section]. */
+    public val processor: String?,
+    /** The field of its file's address. */
+    internal val field: String,
 ) {
-    MACOS(null),
-    WINDOWS_X64("x64"),
-    WINDOWS_ARM64("arm64"),
+    MACOS(null, null, "dmg"),
+    WINDOWS_X64("windows", "x64", "msi"),
+    WINDOWS_ARM64("windows", "arm64", "msi"),
+    LINUX_X64("linux", "x64", "tarball"),
+    LINUX_ARM64("linux", "arm64", "tarball"),
     ;
 
     /** The name of the file of [version]. */
-    public fun fileName(version: AppVersion): String = if (windowsKey == null) "KaTTY-$version.dmg" else "KaTTY-$version-$windowsKey.msi"
+    public fun fileName(version: AppVersion): String = when (section) {
+        null -> "KaTTY-$version.dmg"
+        "windows" -> "KaTTY-$version-$processor.msi"
+        else -> "KaTTY-$version-linux-$processor.tar.gz"
+    }
 
-    /** What the file is, in words: `disk image`, `installer for Windows x64`. */
-    public val description: String get() = if (windowsKey == null) "disk image" else "installer for Windows $windowsKey"
+    /** What the file is, in words: `disk image`, `installer for Windows x64`, `archive for Linux arm64`. */
+    public val description: String get() = when (section) {
+        null -> "disk image"
+        "windows" -> "installer for Windows $processor"
+        else -> "archive for Linux $processor"
+    }
+
+    /** Whether its file comes with a signature of minisign in the manifest. */
+    public val signedApart: Boolean get() = section == "linux"
 
     public companion object {
-        /** The target of the system and the processor that run, `null` for one that KaTTY does not update (Linux, Windows on x86). */
-        public fun of(osName: String = System.getProperty("os.name"), osArch: String = System.getProperty("os.arch")): UpdateTarget? = when {
-            osName.startsWith("Mac") -> MACOS
-            osName.startsWith("Windows") && osArch in setOf("amd64", "x86_64") -> WINDOWS_X64
-            osName.startsWith("Windows") && osArch == "aarch64" -> WINDOWS_ARM64
-            else -> null
+        /** The target of the system and the processor that run, `null` for one that KaTTY does not update (Windows on x86, another system). */
+        public fun of(osName: String = System.getProperty("os.name"), osArch: String = System.getProperty("os.arch")): UpdateTarget? {
+            val x64 = osArch in setOf("amd64", "x86_64")
+            val arm64 = osArch == "aarch64"
+            return when {
+                osName.startsWith("Mac") -> MACOS
+                osName.startsWith("Windows") && x64 -> WINDOWS_X64
+                osName.startsWith("Windows") && arm64 -> WINDOWS_ARM64
+                osName.startsWith("Linux") && x64 -> LINUX_X64
+                osName.startsWith("Linux") && arm64 -> LINUX_ARM64
+                else -> null
+            }
         }
     }
 }
@@ -109,18 +136,20 @@ public fun parseManifest(text: String, allowFiles: Boolean = false, target: Upda
 
     val version = root.string("version")?.let { AppVersion.parse(it) } ?: throw UpdateManifestException("the manifest has no version")
     // Where the fields of the target's file are, and the name of its address.
-    val (entry, field) = when (val key = target.windowsKey) {
-        null -> root to "dmg"
-        else -> ((root["windows"] as? JsonObject)?.get(key) as? JsonObject ?: throw UpdateManifestException("the manifest has no ${target.description}")) to "msi"
+    val entry = when (val section = target.section) {
+        null -> root
+        else -> (root[section] as? JsonObject)?.get(target.processor) as? JsonObject ?: throw UpdateManifestException("the manifest has no ${target.description}")
     }
-    val download = entry.address(field) ?: throw UpdateManifestException("the manifest has no ${target.description}")
+    val download = entry.address(target.field) ?: throw UpdateManifestException("the manifest has no ${target.description}")
     val size = (entry["size"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it > 0 }
         ?: throw UpdateManifestException("the manifest has no size")
     val sha256 = entry.string("sha256")?.lowercase()?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
         ?: throw UpdateManifestException("the manifest has no SHA-256")
     val name = download.path?.substringAfterLast('/')
     if (name != target.fileName(version)) throw UpdateManifestException("the ${target.description} $name is not the one of $version")
-    return UpdateManifest(version, download, size, sha256, root.address("notes"))
+    // What the archive is checked with, once downloaded: its signature says what it is, so the manifest is trusted for nothing more.
+    val signature = if (target.signedApart) entry.string("minisig")?.takeIf { it.isNotBlank() } ?: throw UpdateManifestException("the manifest has no signature of the ${target.description}") else null
+    return UpdateManifest(version, download, size, sha256, root.address("notes"), signature)
 }
 
 /** How often the application looks for a new version. */

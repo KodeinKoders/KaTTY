@@ -22,16 +22,17 @@ private const val LSREGISTER = "/System/Library/Frameworks/CoreServices.framewor
 
 /**
  * Puts [staged] in the place of [installed], and [installed] in the place of [staged], so that the application is never missing from its folder:
- * `renamex_np` with `RENAME_SWAP` exchanges the two names at once (APFS and HFS+). A volume that cannot ([ENOTSUP]) gets two renames, and the old
- * application is put back when the second fails. The process that runs from [installed] goes on: its files are open, a rename changes no inode,
+ * `renamex_np` with `RENAME_SWAP` exchanges the two names at once (APFS and HFS+), and on Linux [exchange] is `renameat2` with `RENAME_EXCHANGE`.
+ * A volume that cannot (an `errno` of [unsupported]: [ENOTSUP] on macOS) gets two renames, and the old application is put back when the second
+ * fails. The process that runs from [installed] goes on: its files are open, a rename changes no inode,
  * and it does not touch the pages that the signature covers.
  *
  * Throws when nothing was changed.
  */
-internal fun swapBundles(staged: Path, installed: Path, exchange: (Path, Path) -> Int = ::renameSwap) {
+internal fun swapBundles(staged: Path, installed: Path, unsupported: Set<Int> = setOf(ENOTSUP), exchange: (Path, Path) -> Int = ::renameSwap) {
     val errno = exchange(staged, installed)
     if (errno == 0) return
-    if (errno != ENOTSUP) throw IOException("the new version could not take the place of the application (errno $errno)")
+    if (errno !in unsupported) throw IOException("the new version could not take the place of the application (errno $errno)")
     logger.info("The volume of {} cannot swap two names: it is done with two renames", installed)
     val aside = installed.resolveSibling(".${installed.fileName}.old")
     Files.move(installed, aside, StandardCopyOption.ATOMIC_MOVE)

@@ -95,7 +95,7 @@ internal class WindowsInstallation(
         return updates.resolve("download-${target.fileName(version)}")
     }
 
-    override fun stage(download: Path, version: AppVersion) {
+    override fun stage(download: Path, version: AppVersion, signature: String?) {
         val updates = installed?.updates ?: throw UpdateRejected("the application cannot update itself")
         verifier.verify(download, version)
         installers().forEach { (path, _) -> Files.deleteIfExists(path) }
@@ -155,7 +155,7 @@ internal class WindowsInstallation(
     /** The installers of this processor that wait in the folder of the updates, with their versions. */
     private fun installers(): List<Pair<Path, AppVersion>> {
         val updates = installed?.updates?.takeIf { Files.isDirectory(it) } ?: return emptyList()
-        val name = Regex("""KaTTY-([0-9.]+)-${Regex.escape(target.windowsKey ?: "")}\.msi""")
+        val name = Regex("""KaTTY-([0-9.]+)-${Regex.escape(target.processor ?: "")}\.msi""")
         return Files.list(updates).use { files ->
             files.toList().mapNotNull { path ->
                 name.matchEntire(path.fileName.toString())?.groupValues?.get(1)?.let(AppVersion::parse)?.let { path to it }

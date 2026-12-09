@@ -113,7 +113,47 @@ class UpdatesTest {
         assertEquals(UpdateTarget.WINDOWS_X64, UpdateTarget.of("Windows 11", "amd64"))
         assertEquals(UpdateTarget.WINDOWS_ARM64, UpdateTarget.of("Windows 11", "aarch64"))
         assertNull(UpdateTarget.of("Windows 11", "x86"))
-        assertNull(UpdateTarget.of("Linux", "amd64"))
+        assertEquals(UpdateTarget.LINUX_X64, UpdateTarget.of("Linux", "amd64"))
+        assertEquals(UpdateTarget.LINUX_ARM64, UpdateTarget.of("Linux", "aarch64"))
+        assertNull(UpdateTarget.of("Linux", "riscv64"))
+        assertNull(UpdateTarget.of("FreeBSD", "amd64"))
+    }
+
+    private val signature = "untrusted comment: signature from minisign secret key\\nRUS…\\ntrusted comment: x\\n…\\n"
+
+    private fun linux(
+        x64: String = "\"$release/KaTTY-1.0.330-linux-x64.tar.gz\"",
+        x64Signature: String = "\"$signature\"",
+    ) = manifest(extra = """, "windows": { "x64": { "msi": "$release/KaTTY-1.0.330-x64.msi", "size": 81000000, "sha256": "${"b".repeat(64)}" } },
+        "linux": { "x64": { "tarball": $x64, "size": 93000000, "sha256": "${"d".repeat(64)}", "minisig": $x64Signature },
+            "arm64": { "tarball": "$release/KaTTY-1.0.330-linux-arm64.tar.gz", "size": 92000000, "sha256": "${"e".repeat(64)}", "minisig": "arm" } }""")
+
+    @Test
+    fun theArchiveOfEachProcessorOfLinuxIsReadWithItsSignature() {
+        val x64 = parseManifest(linux(), target = UpdateTarget.LINUX_X64)
+        assertEquals(URI("$release/KaTTY-1.0.330-linux-x64.tar.gz"), x64.download)
+        assertEquals(93000000L, x64.size)
+        assertEquals("d".repeat(64), x64.sha256)
+        assertEquals("untrusted comment: signature from minisign secret key\nRUS…\ntrusted comment: x\n…\n", x64.signature)
+        val arm64 = parseManifest(linux(), target = UpdateTarget.LINUX_ARM64)
+        assertEquals(URI("$release/KaTTY-1.0.330-linux-arm64.tar.gz"), arm64.download)
+        assertEquals("arm", arm64.signature)
+        // What was published before reads the same: macOS and Windows have no signature apart.
+        assertEquals(URI("$release/KaTTY-1.0.330.dmg"), parseManifest(linux()).download)
+        assertNull(parseManifest(linux(), target = UpdateTarget.WINDOWS_X64).signature)
+    }
+
+    @Test
+    fun anArchiveOfLinuxWithoutSignatureOrOfAnotherFileIsRefused() {
+        val refused = listOf(
+            windows(),
+            linux(x64Signature = "\"\""),
+            linux(x64Signature = "null"),
+            linux(x64 = "\"$release/KaTTY-1.0.330-linux-arm64.tar.gz\""),
+            linux(x64 = "\"$release/KaTTY-1.0.330-x64.msi\""),
+            linux(x64 = "\"$release/KaTTY-1.0.331-linux-x64.tar.gz\""),
+        )
+        for (text in refused) assertFailsWith<UpdateManifestException>(text) { parseManifest(text, target = UpdateTarget.LINUX_X64) }
     }
 
     @Test

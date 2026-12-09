@@ -75,7 +75,7 @@ class WindowsInstallationTest {
     fun aDownloadThatChecksWaitsUnderTheNameOfItsVersionAndReplacesTheOneThatWaited() {
         installer("1.0.11")
         val download = installation.downloadPath(v12).also { it.writeText("1.0.12") }
-        installation.stage(download, v12)
+        installation.stage(download, v12, null)
         assertFalse(download.exists())
         assertEquals(listOf("KaTTY-1.0.12-arm64.msi"), Files.list(updates).use { files -> files.map { it.fileName.toString() }.toList() })
     }
@@ -83,7 +83,7 @@ class WindowsInstallationTest {
     @Test
     fun aDownloadThatIsRefusedIsNotStaged() {
         val download = installation.downloadPath(v12).also { it.writeText("1.0.11") }
-        assertEquals("the installer is not signed by Kodein", assertFailsWith<UpdateRejected> { installation.stage(download, v12) }.message)
+        assertEquals("the installer is not signed by Kodein", assertFailsWith<UpdateRejected> { installation.stage(download, v12, null) }.message)
         assertFalse(updates.resolve("KaTTY-1.0.12-arm64.msi").exists())
     }
 

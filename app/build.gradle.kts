@@ -666,6 +666,7 @@ val notOnWindows = mapOf(
     "app.katty.terminals.GitTreeWatcherEachFolderTest" to "the watch of each folder of a tree, which only Linux uses",
     // The installation of Linux: POSIX permissions, symbolic links (a privilege on Windows) and the finisher's /bin/sh.
     "app.katty.update.LinuxInstallTest" to "the installation of Linux, its permissions, links and /bin/sh",
+    "app.katty.update.LinuxUpdateTest" to "the updates of Linux, which unpack with tar and keep permissions and links",
     // The updates of macOS: its bundle and the tools that check and swap it (Windows has its own, WindowsInstallationTest).
     "app.katty.update.BundleSwapTest" to "macOS's renamex_np, and a finisher in sh",
     "app.katty.update.ManagedPreferencesTest" to "the managed preferences of macOS (CFPreferences)",
