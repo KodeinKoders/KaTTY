@@ -78,6 +78,11 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.runtime)
 
+    // The desktop of Linux is asked through D-Bus (the portals of freedesktop): the appearance, for the theme that follows the system. The transport
+    // is the JDK's own Unix domain sockets, with no native library.
+    implementation(libs.dbus.java.core)
+    implementation(libs.dbus.java.transport.native.unixsocket)
+
     implementation(libs.jewel.decorated.window)
     implementation(libs.jewel.int.ui)
 

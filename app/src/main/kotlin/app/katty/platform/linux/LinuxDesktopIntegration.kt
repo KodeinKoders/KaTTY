@@ -6,11 +6,13 @@ import app.katty.platform.UnknownDesktopIntegration
 import app.katty.ui.WindowButtonLayout
 import app.katty.ui.parseButtonLayout
 import java.nio.file.Path
+import kotlinx.coroutines.flow.Flow
 import org.slf4j.LoggerFactory
 
 /**
  * Linux: what the system has no implementation of yet is [UnknownDesktopIntegration]'s, and the buttons of a window are where GNOME's setting puts
- * them (`button-layout`, read with `gsettings`). A desktop without it (KDE, no `gsettings`) has [WindowButtonLayout.DEFAULT].
+ * them (`button-layout`, read with `gsettings`). A desktop without it (KDE, no `gsettings`) has [WindowButtonLayout.DEFAULT]. Whether the desktop is
+ * dark is the settings portal's ([portalDarkAppearance]).
  */
 internal object LinuxDesktopIntegration : DesktopIntegration by UnknownDesktopIntegration {
     private val logger = LoggerFactory.getLogger(LinuxDesktopIntegration::class.java)
@@ -24,6 +26,8 @@ internal object LinuxDesktopIntegration : DesktopIntegration by UnknownDesktopIn
         }
         return parseButtonLayout(result.output)
     }
+
+    override fun darkAppearance(): Flow<Boolean> = portalDarkAppearance()
 
     private const val GSETTINGS_TIMEOUT_MS = 2_000L
 }

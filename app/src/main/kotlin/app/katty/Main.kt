@@ -36,6 +36,7 @@ import app.katty.terminals.SessionRegistry
 import app.katty.ui.KattyTheme
 import app.katty.ui.LocalEnvironmentColors
 import app.katty.ui.UiScale
+import app.katty.ui.readSystemDark
 import app.katty.ui.rememberSystemDark
 import app.katty.update.UpdateControls
 import app.katty.update.UpdateHttp
@@ -75,7 +76,9 @@ fun main() {
     // The window is where it was, unless that is on a screen that is gone.
     val windowFile = WindowFile(directories.windowFile)
     val geometry = windowFile.load().sanitized(screens())
-    application { Katty(store, file, directories, windowFile, geometry) }
+    // The first window is drawn in the theme of the system when it follows it, which is asked before it is drawn.
+    val systemDark = store.state.value.settings.theme == ThemeMode.SYSTEM && readSystemDark()
+    application { Katty(store, file, directories, windowFile, geometry, systemDark) }
 }
 
 /**
@@ -89,7 +92,14 @@ internal fun runtimeDescription(property: (String) -> String? = System::getPrope
 }
 
 @Composable
-private fun ApplicationScope.Katty(store: KattyStore, file: StateFile, directories: KattyDirectories, windowFile: WindowFile, geometry: WindowGeometry) {
+private fun ApplicationScope.Katty(
+    store: KattyStore,
+    file: StateFile,
+    directories: KattyDirectories,
+    windowFile: WindowFile,
+    geometry: WindowGeometry,
+    systemDarkAtStart: Boolean,
+) {
     // What the store holds is written to the file as it changes, and a last time when the application quits.
     val writer = remember { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     val persistence = remember { StatePersistence(store, file, writer) }
@@ -195,7 +205,7 @@ private fun ApplicationScope.Katty(store: KattyStore, file: StateFile, directori
 
     val settings by store.state.collectAsState().let { state -> derivedStateOf { state.value.settings } }
     // The system's appearance is read again while the theme follows it: the terminals that have no scheme of their own change with it.
-    val systemDark by rememberSystemDark(follow = settings.theme == ThemeMode.SYSTEM)
+    val systemDark by rememberSystemDark(follow = settings.theme == ThemeMode.SYSTEM, initial = systemDarkAtStart)
     val dark = when (settings.theme) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true

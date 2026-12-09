@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory
 import app.katty.terminal.TerminalFilePosition
 import app.katty.ui.WindowButtonLayout
 import java.io.File
+import kotlinx.coroutines.flow.Flow
 
 // What the application asks of the system it runs on, which each system does its own way: one implementation for each, in a package of its own
 // (`macos`, `windows`, `linux`), chosen once by [desktopIntegration]. Nothing outside this package uses an implementation directly (PlatformBoundaryTest checks it).
@@ -53,6 +54,12 @@ internal interface DesktopIntegration {
      * not for the UI thread.
      */
     fun windowButtonLayout(): WindowButtonLayout = WindowButtonLayout.DEFAULT
+
+    /**
+     * Whether the desktop is dark, and again whenever that changes, when the system says it in a way of its own: `null` where Skiko reads it
+     * (macOS, Windows), and a flow that ends without a value when the desktop could not be asked.
+     */
+    fun darkAppearance(): Flow<Boolean>? = null
 }
 
 /**
