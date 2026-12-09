@@ -16,10 +16,15 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
 }
 
+// The class whose `main` starts the application.
+val mainClassName = "app.katty.MainKt"
+
 buildConfig {
     packageName("app.katty")
     // The version of the project, declared once in the root build script: the About panel says it, and it is the bundle's `packageVersion`.
     buildConfigField("VERSION", project.version.toString())
+    // The class whose `main` starts the application: on Linux the windows' class is named after it, which the menu entry has to say.
+    buildConfigField("MAIN_CLASS", mainClassName)
     // The short hash of the commit it is built from, which tells two builds of the same version apart; "unknown" outside a git checkout.
     val commit = providers.exec {
         commandLine("git", "rev-parse", "--short", "HEAD")
@@ -353,6 +358,7 @@ tasks.processResources {
 
 // The system that builds, which is the one the application is packaged for: jpackage only makes the packages of the system it runs on.
 val buildsOnWindows = System.getProperty("os.name").startsWith("Windows")
+val buildsOnLinux = System.getProperty("os.name").startsWith("Linux")
 
 // The icon of the application that is packaged on macOS (the bundle and its disk image) is made from the same icon, with the tools of macOS.
 val macIcon = tasks.register<Exec>("macIcon") {
@@ -383,9 +389,33 @@ val windowsIcon = tasks.register<Exec>("windowsIcon") {
     commandLine(java, "-Djava.awt.headless=true", "make-ico.java", logo.absolutePath, ico.get().asFile.absolutePath)
 }
 
-// Each system's icon only: the one of macOS is made with its own tools, which Windows does not have.
+// The icon of the application that is packaged on Linux (the launcher's, and the one that the installation gives the menu entry) is the logo as it
+// is, as on Windows, in one PNG of 256 pixels: the size of the folder of the icon theme it is installed in (`hicolor/256x256/apps`).
+val linuxIconFile = layout.buildDirectory.file("icons/KaTTY.png")
+val linuxIcon = tasks.register<Exec>("linuxIcon") {
+    group = "build"
+    description = "Makes the Linux icon (KaTTY.png, 256 pixels) of the packaged application from the logo."
+    val logo = rootProject.file("logo.png")
+    inputs.file(logo)
+    inputs.file("make-png.java")
+    outputs.file(linuxIconFile)
+    // In a Java process of its own, without a screen, as `appIcon`.
+    val java = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(jvmToolchainVersion)
+        vendor = JvmVendorSpec.JETBRAINS
+    }.get().executablePath.asFile.absolutePath
+    commandLine(java, "-Djava.awt.headless=true", "make-png.java", logo.absolutePath, "256", linuxIconFile.get().asFile.absolutePath)
+}
+
+// Each system's icon only: the one of macOS is made with its own tools, which the others do not have.
 tasks.withType<AbstractJPackageTask>().configureEach {
-    dependsOn(if (buildsOnWindows) windowsIcon else macIcon)
+    dependsOn(
+        when {
+            buildsOnWindows -> windowsIcon
+            buildsOnLinux -> linuxIcon
+            else -> macIcon
+        }
+    )
 }
 
 // jsign, which signs the files of Windows (a jar that has what it needs in it), run in a Java process of its own: it is in Java, so it signs on an
@@ -579,6 +609,37 @@ val signMsi = tasks.register<SignWindowsFiles>("signMsi") {
     signer()
 }
 
+// The archive of Linux: the folder of the application that createDistributable makes, in a folder named after the version (two archives unpacked
+// side by side are two folders), with the permissions of its files, which make its launcher and the runtime's helpers executable. The processor is
+// the one that builds, which libghostty-vt and the runtime are for.
+val linuxArchitecture = when (val arch = System.getProperty("os.arch")) {
+    "aarch64", "arm64" -> "arm64"
+    "amd64", "x86_64" -> "x64"
+    else -> arch
+}
+tasks.register<Tar>("packageTarGz") {
+    group = "compose desktop"
+    description = "Packages the application that createDistributable makes in a tar.gz archive, for Linux."
+    // A value of the task, not of the script, which the configuration cache cannot keep.
+    val onLinux = buildsOnLinux
+    onlyIf("jpackage only makes the application of the system it runs on") { onLinux }
+    dependsOn("createDistributable")
+    // Gradle writes every file of an archive as 0644 by default: the launcher and the helpers of the runtime would not run. What is executable
+    // in the folder is 0755 in the archive, the rest 0644, whatever the umask of the machine that builds.
+    eachFile {
+        val executable = file.canExecute()
+        permissions { unix(if (executable) "0755" else "0644") }
+    }
+    dirPermissions { unix("0755") }
+    from(layout.buildDirectory.dir("compose/binaries/main/app/KaTTY")) { into("KaTTY-${project.version}") }
+    archiveFileName = "KaTTY-${project.version}-linux-$linuxArchitecture.tar.gz"
+    destinationDirectory = layout.buildDirectory.dir("compose/binaries/main/tar")
+    compression = Compression.GZIP
+    // The archive of a build is the same bytes whatever the times of its files, in an order that does not depend on the file system.
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
+
 // What macOS shows when a program that runs in a terminal asks for what it protects: it asks on behalf of KaTTY, and refuses without asking when
 // KaTTY has no description for it (and no entitlement, for the ones that have one: entitlements.plist). The same as Ghostty's.
 val usageDescriptions = mapOf(
@@ -603,6 +664,8 @@ val usageDescriptions = mapOf(
 val notOnWindows = mapOf(
     // Windows watches a tree whole (FILE_TREE): the watch of each folder is Linux's, and was not run in the Windows VM.
     "app.katty.terminals.GitTreeWatcherEachFolderTest" to "the watch of each folder of a tree, which only Linux uses",
+    // The installation of Linux: POSIX permissions, symbolic links (a privilege on Windows) and the finisher's /bin/sh.
+    "app.katty.update.LinuxInstallTest" to "the installation of Linux, its permissions, links and /bin/sh",
     // The updates of macOS: its bundle and the tools that check and swap it (Windows has its own, WindowsInstallationTest).
     "app.katty.update.BundleSwapTest" to "macOS's renamex_np, and a finisher in sh",
     "app.katty.update.ManagedPreferencesTest" to "the managed preferences of macOS (CFPreferences)",
@@ -651,7 +714,7 @@ val heapJvmArgs = listOf("-Xms32m", "-XX:G1PeriodicGCInterval=15000", "-XX:MinHe
 
 compose {
     desktop.application {
-        mainClass = "app.katty.MainKt"
+        mainClass = mainClassName
 
         // The run task starts the JVM that runs Gradle unless it is told which one: it has to be the toolchain's, which is the JetBrains Runtime.
         javaHome = javaToolchains.launcherFor {
@@ -695,6 +758,11 @@ compose {
                 // What tells Windows that an installer of a later version is the same application, which it replaces: never change it.
                 upgradeUuid = "3d7e1ec7-2d56-42a7-84d8-f6c04d427bb0"
                 iconFile.set(layout.buildDirectory.file("icons/KaTTY.ico"))
+            }
+
+            linux {
+                // jpackage puts it in the application's folder (`lib/KaTTY.png`), where the installation takes it for the menu entry.
+                iconFile.set(linuxIconFile)
             }
 
             macOS {

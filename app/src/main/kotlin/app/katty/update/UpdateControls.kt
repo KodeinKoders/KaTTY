@@ -28,6 +28,8 @@ internal class UpdateControls(
     val onDownload: () -> Unit,
     val onRestart: () -> Unit,
     val onOpen: (URI) -> Unit,
+    // The installation of the copy that runs, on Linux (NONE elsewhere): it is where the updates come from there.
+    val install: InstallControls = InstallControls.NONE,
 ) {
     companion object {
         /** What a test and an application that runs from Gradle have: nothing to update. */

@@ -4,6 +4,8 @@ import app.katty.ui.ShortcutTooltip
 import app.katty.core.UpdateState
 import app.katty.screens.TitleBarUpdate
 import app.katty.update.UpdateControls
+import app.katty.update.asksToInstallAtLaunch
+import app.katty.screens.InstallDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -246,6 +248,10 @@ internal fun KattyWindowContent(
             override fun openAbout() = openAbout()
         }
         WindowController(store, windowScope, platform, registry::restart, tracker::markAllSeen, tracker::markSeen, recent, registry.runs, restartWithEnvironment = registry::restartWithEnvironment)
+    }
+    // On Linux, a copy that is not installed asks to be when it starts, unless the installed one is as recent (the user's choice: every time).
+    LaunchedEffect(Unit) {
+        if (asksToInstallAtLaunch(updates.install.status.value.place)) controller.installQuestion = true
     }
     SideEffect {
         controller.updates = updates
@@ -1016,6 +1022,7 @@ internal fun KattyWindowContent(
             controller.exportFailure?.let { message ->
                 MessageDialog("Could not export the history", message) { controller.exportFailure = null }
             }
+            if (controller.installQuestion) InstallDialog(updates.install) { controller.installQuestion = false }
             controller.quitting?.let { request ->
                 val stopped = controller.stoppedByQuitting().map { location ->
                     describe(location.terminal).copy(running = running(location.terminal.id), place = "${location.project.name} / ${location.workspace.name}")

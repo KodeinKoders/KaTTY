@@ -2,6 +2,7 @@ package app.katty
 
 import app.katty.core.UpdateState
 import app.katty.core.UpdateUnavailable
+import app.katty.update.LinuxInstallPlace
 import app.katty.update.UpdateControls
 import app.katty.update.canCheck
 import app.katty.update.offeredVersion
@@ -287,6 +288,9 @@ internal class WindowController(
     var exportingHistory by mutableStateOf<TerminalId?>(null)
     var exportFailure by mutableStateOf<String?>(null)
 
+    /** On Linux, the question that a copy that is not installed asks when it starts (see [asksToInstallAtLaunch]), and its answer's progress. */
+    var installQuestion by mutableStateOf(false)
+
     // What the run terminal of a workspace is asked to run, and a run that stops the command that runs, until the user confirms it.
     var runRequest by mutableStateOf<RunRequest?>(null)
     var confirmingRun by mutableStateOf<RunLaunch?>(null)
@@ -369,7 +373,7 @@ internal class WindowController(
         picking != null || closingWorkspace != null || closingTerminal != null || restartingTerminal != null || removing != null || pasting != null ||
             quitting != null || recentOpen || restoring != null || choosingIde != null || editingWorkspaceIde != null || exportingHistory != null || exportFailure != null ||
             runRequest != null || confirmingRun != null || stoppingRun != null || restartingRun != null || diagnosing != null || requestingCommand != null ||
-            environmentRestart?.fromSettings == false
+            environmentRestart?.fromSettings == false || installQuestion
     }
 
     /** Whether anything is over the terminals, which then do not take the keyboard. */
@@ -1419,6 +1423,10 @@ internal class WindowController(
         restartToUpdate = updates.takeIf { it.state.value is UpdateState.Ready }?.onRestart,
         setUpdateCheck = updatePolicy.takeIf { it.enabled && !it.checkManaged && updatesPossible }?.let { { check -> store.updateSettings { it.copy(updateCheck = check) } } },
         setUpdateAction = updatePolicy.takeIf { it.enabled && !it.actionManaged && updatesPossible }?.let { { action -> store.updateSettings { it.copy(updateAction = action) } } },
+        installApp = (updates.install.status.value.place as? LinuxInstallPlace.NotInstalled)?.let { { installQuestion = true } },
+        installLabel = (updates.install.status.value.place as? LinuxInstallPlace.NotInstalled)?.let { place ->
+            if (place.installed == null) "Install KaTTY…" else "Replace the installed KaTTY with this one…"
+        } ?: "Install KaTTY…",
     )
 
     /** The updates of the application, which the main window gives once it has them (see [UpdateControls]). */

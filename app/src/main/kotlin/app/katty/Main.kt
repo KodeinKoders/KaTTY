@@ -21,6 +21,7 @@ import app.katty.core.AppVersion
 import app.katty.core.KattyDirectories
 import app.katty.platform.desktopIntegration
 import app.katty.core.KattyStore
+import app.katty.core.isLinux
 import app.katty.core.RecentProjects
 import app.katty.core.RecentProjectsFile
 import app.katty.core.TerminalSnapshotStore
@@ -38,6 +39,8 @@ import app.katty.ui.LocalEnvironmentColors
 import app.katty.ui.UiScale
 import app.katty.ui.readSystemDark
 import app.katty.ui.rememberSystemDark
+import app.katty.update.InstallControls
+import app.katty.update.LinuxInstaller
 import app.katty.update.UpdateControls
 import app.katty.update.UpdateHttp
 import app.katty.update.Updater
@@ -136,6 +139,8 @@ private fun ApplicationScope.Katty(
     val bridge = remember { WindowBridge() }
     // Once, whichever asks first: the window's close button, or the system's Quit (⌘Q, the Dock, logging out), which ends the process after it.
     val quitting = remember { AtomicBoolean(false) }
+    // Made once the quit is (below), which it uses; read by the quit.
+    var installer: LinuxInstaller? = null
     val quit = { relaunch: Boolean ->
         if (quitting.compareAndSet(false, true)) {
             flushWindow()
@@ -147,6 +152,8 @@ private fun ApplicationScope.Katty(
             registry.close()
             // Once everything is saved: the version that is ready takes the place of this one, which goes on until it exits.
             if (updater.installsAtExit(relaunch)) updater.installAtExit(relaunch)
+            // On Linux, what the user asked of the installation: open the copy that was installed, or remove the one that ran.
+            installer?.finishAtExit()
             exitApplication()
         }
     }
@@ -190,6 +197,10 @@ private fun ApplicationScope.Katty(
         }
     }
     DisposableEffect(Unit) { takeQuitItem { answer -> requestQuit(false, answer) }; onDispose { } }
+    // The installation of the copy that runs, on Linux: it quits as the system's Quit does once installed, or to be uninstalled.
+    installer = remember {
+        if (isLinux) LinuxInstaller.current(directories, quitScope) { answer -> requestQuit(false, answer) } else null
+    }
     // What the windows show of the updates; "Restart to update" quits as the system's Quit does, asking first when something runs.
     val updates = remember {
         UpdateControls(
@@ -200,6 +211,7 @@ private fun ApplicationScope.Katty(
             onDownload = updater::downloadAvailable,
             onRestart = { requestQuit(true) {} },
             onOpen = { uri -> writer.launch(Dispatchers.IO) { runCatching { java.awt.Desktop.getDesktop().browse(uri) } } },
+            install = installer?.controls ?: InstallControls.NONE,
         )
     }
 

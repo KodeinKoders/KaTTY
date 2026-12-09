@@ -74,7 +74,10 @@ import app.katty.core.UpdateAction
 import app.katty.core.UpdateCheck
 import app.katty.core.UpdateState
 import app.katty.core.UpdateUnavailable
+import app.katty.update.InstallControls
+import app.katty.update.LinuxInstallPlace
 import app.katty.update.UpdateControls
+import app.katty.update.displayPath
 import app.katty.update.canCheck
 import app.katty.update.label
 import app.katty.update.updateStatus
@@ -222,6 +225,8 @@ internal fun SettingsContent(
     var picking by remember { mutableStateOf<Boolean?>(null) }
     // The environment whose badges are being given a hex color.
     var coloring by remember { mutableStateOf<String?>(null) }
+    // The question before KaTTY is uninstalled (Linux).
+    var uninstalling by remember { mutableStateOf(false) }
     Box(modifier.fillMaxSize().background(colors.panel).semantics { contentDescription = "Settings" }) {
         Row(Modifier.fillMaxSize()) {
             PageList(pages, page, onPage, onAbout)
@@ -239,7 +244,7 @@ internal fun SettingsContent(
                             SettingsPage.KEYBOARD -> KeyboardPage(settings, onChange)
                             SettingsPage.AGENTS -> AgentsPage(settings, onChange, agents, onDetectAgents, usageStatuses, onUsageShown)
                             SettingsPage.ENVIRONMENTS -> EnvironmentsPage(settings, onChange, environments, environmentActions, onCustomColor = { coloring = it })
-                            SettingsPage.UPDATES -> UpdatesPage(settings, onChange, updates)
+                            SettingsPage.UPDATES -> UpdatesPage(settings, onChange, updates, onUninstall = { uninstalling = true })
                             SettingsPage.SHORTCUTS -> Unit
                         }
                     }
@@ -265,6 +270,9 @@ internal fun SettingsContent(
                 onChoose = { color -> onChange { it.withEnvironmentColor(name, color) }; coloring = null },
                 onClose = { coloring = null },
             )
+        }
+        if (uninstalling) {
+            UninstallDialog(updates.install, onConfirm = { uninstalling = false; updates.install.onUninstall() }, onCancel = { uninstalling = false })
         }
         // A question that what is done on a page asks (the default environment applied), over the whole window.
         overlay()
@@ -915,7 +923,7 @@ private fun Separator() {
  * notes), how often they are looked for and what is done with what is found. What the organization imposes is shown and cannot be changed.
  */
 @Composable
-private fun UpdatesPage(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, updates: UpdateControls) {
+private fun UpdatesPage(settings: Settings, onChange: ((Settings) -> Settings) -> Unit, updates: UpdateControls, onUninstall: () -> Unit) {
     val colors = Katty.colors
     val state = updates.state.collectAsState().value
     // The managed preferences are read when the page is drawn for a new state or new settings, not at every frame.
@@ -965,6 +973,49 @@ private fun UpdatesPage(settings: Settings, onChange: ((Settings) -> Settings) -
             else "Notify: says so, and downloads it when you ask. Download: downloads it, and installs it when you restart KaTTY from the update button. " +
                 "Install on quit: also installs it when you quit KaTTY. Programs that run in the terminals are stopped, as when you quit.",
         )
+    }
+    InstallationSection(updates.install, onUninstall)
+}
+
+/**
+ * Where the copy that runs is installed (Linux), with the button that uninstalls it; or that it is not, with the one that installs it (or replaces
+ * the copy that is installed). Nothing on the other systems, nor for a copy that runs from Gradle.
+ */
+@Composable
+private fun InstallationSection(install: InstallControls, onUninstall: () -> Unit) {
+    val colors = Katty.colors
+    val status = install.status.collectAsState().value
+    val place = status.place
+    if (place == LinuxInstallPlace.None) return
+    Separator()
+    Section("INSTALLATION") {
+        val text = when {
+            status.working -> "Copying KaTTY to ${displayPath(install.places.app)}…"
+            status.installed -> "KaTTY is installed in ${displayPath(install.places.app)}: it opens from there when this one quits."
+            place is LinuxInstallPlace.Installed -> "KaTTY is installed in ${displayPath(install.places.app)}, and is in the applications menu."
+            place is LinuxInstallPlace.NotInstalled && place.installed != null ->
+                "This KaTTY runs from ${displayPath(place.running.folder)}. The one in the applications menu, " +
+                    "${place.installed.version?.let { "KaTTY $it, " }.orEmpty()}is installed in ${displayPath(install.places.app)}."
+            place is LinuxInstallPlace.NotInstalled ->
+                "This KaTTY runs from ${displayPath(place.running.folder)}: it is not in the applications menu, and does not update itself."
+            else -> ""
+        }
+        Text(text, Modifier.padding(horizontal = 8.dp).semantics { contentDescription = "Installation" }, color = colors.text)
+        status.failure?.let { Text(it, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), color = colors.err) }
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (place) {
+                is LinuxInstallPlace.Installed -> OutlinedButton(onClick = onUninstall) { Text("Uninstall KaTTY…") }
+                is LinuxInstallPlace.NotInstalled -> if (!status.installed) {
+                    DefaultButton(onClick = install.onInstall, enabled = !status.working) {
+                        Text(if (place.installed == null) "Install KaTTY" else "Replace the installed KaTTY")
+                    }
+                }
+                LinuxInstallPlace.None -> Unit
+            }
+        }
+        if (place is LinuxInstallPlace.Installed) {
+            Caption("Uninstalling quits KaTTY and removes it and its menu entry. Your settings, projects and terminals are kept.")
+        }
     }
 }
 

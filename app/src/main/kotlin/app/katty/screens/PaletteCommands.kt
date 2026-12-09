@@ -207,6 +207,9 @@ class PaletteHandlers(
     /** How often the updates are looked for, and what is done with what is found; `null` when the organization imposes it. */
     val setUpdateCheck: ((UpdateCheck) -> Unit)? = null,
     val setUpdateAction: ((UpdateAction) -> Unit)? = null,
+    /** On Linux, installs the copy that runs ([installLabel] says it: install, or replace the one that is installed); `null` when it is installed. */
+    val installApp: (() -> Unit)? = null,
+    val installLabel: String = "Install KaTTY",
 )
 
 /** The entries of the palette, and what each does. */
@@ -472,5 +475,6 @@ fun paletteCommands(
     handlers.setUpdateAction?.let { set ->
         for (action in UpdateAction.entries) command("update-action-${action.name.lowercase()}", "When an update is found: ${action.label().lowercase()}") { set(action) }
     }
+    handlers.installApp?.let { command("install-katty", handlers.installLabel, action = it) }
     return PaletteCommands(entries, actions)
 }

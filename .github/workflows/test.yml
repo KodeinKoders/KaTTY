@@ -128,8 +128,25 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
       - name: Build
         # --continue: the tests of every module run, and say what fails, even when one fails.
-        run: xvfb-run --auto-servernum ./gradlew --stacktrace --scan --continue build
+        run: xvfb-run --auto-servernum ./gradlew --stacktrace --scan --continue build :app:packageTarGz
         shell: bash
+      # The processor of what it holds, the permissions of its launcher and the glibc its libraries ask for, as the release checks them.
+      - name: Check the archive
+        run: |
+          case "$(uname -m)" in
+            x86_64) arch=x64 ;;
+            aarch64) arch=arm64 ;;
+          esac
+          scripts/check-linux-archive.sh app/build/compose/binaries/main/tar/*.tar.gz "$arch"
+        shell: bash
+      # Kept even when a test failed, as long as it was made: it can be tried by hand.
+      - name: Keep the archive
+        if: success() || failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: KaTTY-${{ matrix.runner }}
+          path: app/build/compose/binaries/main/tar/*.tar.gz
+          if-no-files-found: warn
       - name: Keep the test reports
         if: failure()
         uses: actions/upload-artifact@v7
