@@ -110,8 +110,14 @@ jobs:
         with:
           submodules: true
           fetch-depth: 0
-      - name: Install the shells and the virtual display
-        run: sudo apt-get update && sudo apt-get install --yes zsh fish xvfb
+      # libEGL is what Skiko loads on Linux (the image of the ARM64 runner does not have it), and Noto Sans Symbols 2 is the text font of the
+      # symbols that the emoji font would draw as pictures (the tests check that it is taken), as a desktop of Ubuntu has it.
+      - name: Install the shells, the virtual display, libEGL and the fonts
+        run: sudo apt-get update && sudo apt-get install --yes zsh fish xvfb libegl1 fonts-noto-core
+      # The runners have folders of zsh's functions that others can write to, and the compinit of /etc/zsh/zshrc then asks whether to use
+      # them before the first prompt of every zsh.
+      - name: Make the functions of zsh safe for compinit
+        run: zsh -c 'autoload -Uz compaudit; compaudit' | xargs --no-run-if-empty sudo chmod g-w,o-w
       - name: Set up JDK Temurin 25
         uses: actions/setup-java@v5
         with:
@@ -120,7 +126,8 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
       - name: Build
-        run: xvfb-run --auto-servernum ./gradlew --stacktrace --scan build
+        # --continue: the tests of every module run, and say what fails, even when one fails.
+        run: xvfb-run --auto-servernum ./gradlew --stacktrace --scan --continue build
         shell: bash
       - name: Keep the test reports
         if: failure()
