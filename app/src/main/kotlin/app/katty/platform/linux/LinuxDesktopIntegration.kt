@@ -19,6 +19,7 @@ import app.katty.platform.DesktopIntegration
 import app.katty.platform.browse
 import app.katty.platform.unixShells
 import app.katty.terminal.TerminalFilePosition
+import app.katty.terminal.withoutLauncherVariables
 import app.katty.ui.WindowButtonLayout
 import app.katty.ui.parseButtonLayout
 import java.awt.Desktop
@@ -168,7 +169,8 @@ internal object LinuxDesktopIntegration : DesktopIntegration {
     private fun start(command: List<String>, what: String) {
         try {
             ProcessBuilder(command).directory(File(System.getProperty("user.home"))).redirectInput(ProcessBuilder.Redirect.from(File("/dev/null")))
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD)
+                .also { withoutLauncherVariables(it.environment()) }.start()
         } catch (e: Exception) {
             logger.warn("Could not open {} with {}", what, command.first(), e)
         }

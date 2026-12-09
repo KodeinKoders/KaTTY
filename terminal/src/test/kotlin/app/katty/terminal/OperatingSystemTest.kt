@@ -19,4 +19,23 @@ class OperatingSystemTest {
             Files.delete(passwd)
         }
     }
+
+    @Test
+    fun theProgramsDoNotInheritWhatTheLauncherAddedToTheEnvironment() {
+        val launcher = "/home/me/.local/share/KaTTY-app/bin/KaTTY"
+        // What the launcher of jpackage made of no LD_LIBRARY_PATH (measured): none again, and its key goes.
+        val none = mutableMapOf("_JPACKAGE_LAUNCHER" to "0", "LD_LIBRARY_PATH" to ":/home/me/.local/share/KaTTY-app/lib/app", "PATH" to "/usr/bin")
+        withoutLauncherVariables(none, launcher)
+        assertEquals(mapOf("PATH" to "/usr/bin"), none)
+
+        // The user's own folders stay, in their order.
+        val some = mutableMapOf("_JPACKAGE_LAUNCHER" to "3041911797985231867", "LD_LIBRARY_PATH" to "/opt/a:/opt/b:/home/me/.local/share/KaTTY-app/lib/app")
+        withoutLauncherVariables(some, launcher)
+        assertEquals(mapOf("LD_LIBRARY_PATH" to "/opt/a:/opt/b"), some)
+
+        // Without a launcher (Gradle, a jar), the path is the user's.
+        val unpackaged = mutableMapOf("LD_LIBRARY_PATH" to "/opt/a")
+        withoutLauncherVariables(unpackaged, null)
+        assertEquals(mapOf("LD_LIBRARY_PATH" to "/opt/a"), unpackaged)
+    }
 }

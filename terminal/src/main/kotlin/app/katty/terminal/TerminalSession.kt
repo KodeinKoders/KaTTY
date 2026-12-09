@@ -1481,6 +1481,7 @@ public class TerminalSession private constructor(
             require(scrollbackMaxBytes >= 0) { "A limit is not negative: $scrollbackMaxBytes" }
             require(imageStorageLimitBytes >= 0) { "A limit is not negative: $imageStorageLimitBytes" }
             val env = HashMap(System.getenv())
+            withoutLauncherVariables(env)
             env["TERM"] = TERM
             env["COLORTERM"] = "truecolor"
             // Not the one of the terminal that started this application: programs that look at it to know where they run.

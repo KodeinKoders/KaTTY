@@ -1,6 +1,7 @@
 package app.katty.core
 
 import app.katty.core.sqlite.SqliteDatabase
+import app.katty.terminal.withoutLauncherVariables
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -101,7 +102,7 @@ public object ProcessCommandRunner : CommandRunner {
         try {
             Files.createDirectories(directory)
             val process = ProcessBuilder(command).directory(directory.toFile())
-                .also { environment.applyTo(it.environment()) }
+                .also { withoutLauncherVariables(it.environment()); environment.applyTo(it.environment()) }
                 .redirectInput(ProcessBuilder.Redirect.from(NO_INPUT))
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start()
@@ -231,7 +232,7 @@ public class CodexUsageSource(
         try {
             Files.createDirectories(directory)
             val process = ProcessBuilder(command).directory(directory.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD)
-                .also { environment.applyTo(it.environment()) }.start()
+                .also { withoutLauncherVariables(it.environment()); environment.applyTo(it.environment()) }.start()
             // Reading a line waits for as long as the server is silent: ending the process is what ends the wait.
             val watchdog = Thread {
                 try {

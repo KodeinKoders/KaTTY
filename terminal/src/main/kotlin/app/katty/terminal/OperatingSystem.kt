@@ -41,3 +41,27 @@ private fun windowsShell(): List<String> {
         .firstOrNull { Files.exists(it, LinkOption.NOFOLLOW_LINKS) }
     return listOf(pwsh?.toString() ?: "powershell.exe", "-NoLogo")
 }
+
+/**
+ * Takes out of [environment] what the launcher of the packaged application added to its own, which the programs that it starts must not inherit.
+ * On Linux, jpackage's launcher adds the folder of the application's jars to `LD_LIBRARY_PATH` (at its end, after a colon: when there was none, an
+ * empty entry first, which is the current folder) and sets `_JPACKAGE_LAUNCHER`, a key of its own: a launcher of jpackage that inherits both takes
+ * itself for the one that its first process started, and prints the usage of `java` instead of starting (measured: a KaTTY opened from a terminal of
+ * KaTTY, or by its installation). [appPath] is the launcher, `jpackage.app-path`, whose folder of jars is `lib/app`; without it the path is kept.
+ */
+public fun withoutLauncherVariables(environment: MutableMap<String, String>, appPath: String? = System.getProperty("jpackage.app-path")) {
+    environment.remove("_JPACKAGE_LAUNCHER")
+    val jars = appPath?.let { path ->
+        try {
+            Path.of(path).toAbsolutePath().normalize().parent?.parent?.resolve("lib")?.resolve("app")
+        } catch (_: InvalidPathException) {
+            null
+        }
+    } ?: return
+    val libraries = environment["LD_LIBRARY_PATH"] ?: return
+    val kept = libraries.split(':').filter { entry ->
+        entry.isNotEmpty() && try { Path.of(entry).toAbsolutePath().normalize() != jars } catch (_: InvalidPathException) { true }
+    }
+    // What the launcher made of no `LD_LIBRARY_PATH` (`:<jars>`) is none again; an empty entry of the user's own goes with it.
+    if (kept.isEmpty()) environment.remove("LD_LIBRARY_PATH") else environment["LD_LIBRARY_PATH"] = kept.joinToString(":")
+}
