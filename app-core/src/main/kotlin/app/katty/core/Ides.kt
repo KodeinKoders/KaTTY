@@ -11,6 +11,13 @@ package app.katty.core
  * On Windows an IDE is known by its executable ([windowsExecutables]), which the list of installed programs of the system points to: see
  * [detectWindowsIdes]. Xcode and OpenIDEA have none.
  *
+ * On Linux an IDE is known by the program that its desktop entry runs ([linuxPrograms], or its Flatpak id, [flatpakIds]), or by a script of
+ * JetBrains Toolbox or a program on the `PATH` of that name: see [detectLinuxIdes]. Checked against real files: VS Code's (`code`, its package and
+ * Flathub's `com.visualstudio.code`), IntelliJ IDEA's and PyCharm Community's on Flathub, Sublime Text's on Flathub (`subl`), and the launchers of the
+ * JetBrains IDEs (`bin/<name>.sh`). The other Flatpak ids are Flathub's applications, and the snaps (`intellij-idea-ultimate`…, which the
+ * Snap Store has) are run as `/snap/bin/<snap>`: neither was installed to see its desktop entry, nor were Toolbox's scripts (named after the
+ * IDE: `idea`, `pycharm`…). Xcode, Visual Studio, Notepad++ and OpenIDEA have none.
+ *
  * [FINDER] is not an IDE, and only opens what is clicked in a terminal ([forProjects] is false): a project's menu already shows its folder there.
  */
 public enum class Ide(
@@ -24,39 +31,50 @@ public enum class Ide(
      * none for an IDE that has no version for Windows.
      */
     public val windowsExecutables: List<String> = emptyList(),
-    /** How the list of installed programs of Windows names it, when another IDE has the same executable (`IntelliJ IDEA Community Edition`). */
-    public val windowsNames: List<String> = emptyList(),
+    /**
+     * How the system names it, when another IDE has the same executable (`IntelliJ IDEA Community Edition`): the list of installed programs of
+     * Windows, and the `Name` of a desktop entry of Linux.
+     */
+    public val editionNames: List<String> = emptyList(),
     private val windowsName: String? = null,
+    /**
+     * The names of the program that runs it on Linux, as the `Exec` of its desktop entry, the scripts of JetBrains Toolbox and the `PATH` have it
+     * (see [detectLinuxIdes]): none for an IDE that has no version for Linux.
+     */
+    public val linuxPrograms: List<String> = emptyList(),
+    /** Its application ids on Flathub, which a desktop entry of Flatpak runs (`flatpak run … com.visualstudio.code`). */
+    public val flatpakIds: List<String> = emptyList(),
+    private val linuxName: String? = null,
 ) {
-    VS_CODE("Visual Studio Code", listOf("com.microsoft.VSCode"), FileOpener.VS_CODE, windowsExecutables = listOf("Code.exe")),
-    INTELLIJ_IDEA("IntelliJ IDEA", listOf("com.jetbrains.intellij"), FileOpener.JETBRAINS, windowsExecutables = listOf("idea64.exe", "idea.exe"), windowsNames = listOf("IntelliJ IDEA")),
-    INTELLIJ_IDEA_CE("IntelliJ IDEA Community", listOf("com.jetbrains.intellij.ce"), FileOpener.JETBRAINS, windowsExecutables = listOf("idea64.exe", "idea.exe"), windowsNames = listOf("IntelliJ IDEA Community")),
+    VS_CODE("Visual Studio Code", listOf("com.microsoft.VSCode"), FileOpener.VS_CODE, windowsExecutables = listOf("Code.exe"), linuxPrograms = listOf("code"), flatpakIds = listOf("com.visualstudio.code")),
+    INTELLIJ_IDEA("IntelliJ IDEA", listOf("com.jetbrains.intellij"), FileOpener.JETBRAINS, windowsExecutables = listOf("idea64.exe", "idea.exe"), editionNames = listOf("IntelliJ IDEA"), linuxPrograms = listOf("idea", "idea.sh", "intellij-idea-ultimate"), flatpakIds = listOf("com.jetbrains.IntelliJ-IDEA-Ultimate")),
+    INTELLIJ_IDEA_CE("IntelliJ IDEA Community", listOf("com.jetbrains.intellij.ce"), FileOpener.JETBRAINS, windowsExecutables = listOf("idea64.exe", "idea.exe"), editionNames = listOf("IntelliJ IDEA Community"), linuxPrograms = listOf("idea", "idea.sh", "intellij-idea-community"), flatpakIds = listOf("com.jetbrains.IntelliJ-IDEA-Community")),
     OPENIDEA("OpenIDEA", listOf("ai.l0ng.openidea"), FileOpener.OPENIDEA),
-    CLION("CLion", listOf("com.jetbrains.CLion"), FileOpener.JETBRAINS, windowsExecutables = listOf("clion64.exe")),
-    RUSTROVER("RustRover", listOf("com.jetbrains.rustrover"), FileOpener.JETBRAINS, windowsExecutables = listOf("rustrover64.exe")),
-    GOLAND("GoLand", listOf("com.jetbrains.goland"), FileOpener.JETBRAINS, windowsExecutables = listOf("goland64.exe")),
-    PYCHARM("PyCharm", listOf("com.jetbrains.pycharm"), FileOpener.JETBRAINS, windowsExecutables = listOf("pycharm64.exe"), windowsNames = listOf("PyCharm")),
-    PYCHARM_CE("PyCharm Community", listOf("com.jetbrains.pycharm.ce"), FileOpener.JETBRAINS, windowsExecutables = listOf("pycharm64.exe"), windowsNames = listOf("PyCharm Community")),
-    WEBSTORM("WebStorm", listOf("com.jetbrains.WebStorm"), FileOpener.JETBRAINS, windowsExecutables = listOf("webstorm64.exe")),
-    PHPSTORM("PhpStorm", listOf("com.jetbrains.PhpStorm"), FileOpener.JETBRAINS, windowsExecutables = listOf("phpstorm64.exe")),
-    RIDER("Rider", listOf("com.jetbrains.rider"), FileOpener.JETBRAINS, windowsExecutables = listOf("rider64.exe")),
-    RUBYMINE("RubyMine", listOf("com.jetbrains.rubymine"), FileOpener.JETBRAINS, windowsExecutables = listOf("rubymine64.exe")),
-    ANDROID_STUDIO("Android Studio", listOf("com.google.android.studio"), FileOpener.JETBRAINS, windowsExecutables = listOf("studio64.exe")),
+    CLION("CLion", listOf("com.jetbrains.CLion"), FileOpener.JETBRAINS, windowsExecutables = listOf("clion64.exe"), linuxPrograms = listOf("clion", "clion.sh"), flatpakIds = listOf("com.jetbrains.CLion")),
+    RUSTROVER("RustRover", listOf("com.jetbrains.rustrover"), FileOpener.JETBRAINS, windowsExecutables = listOf("rustrover64.exe"), linuxPrograms = listOf("rustrover", "rustrover.sh"), flatpakIds = listOf("com.jetbrains.RustRover")),
+    GOLAND("GoLand", listOf("com.jetbrains.goland"), FileOpener.JETBRAINS, windowsExecutables = listOf("goland64.exe"), linuxPrograms = listOf("goland", "goland.sh"), flatpakIds = listOf("com.jetbrains.GoLand")),
+    PYCHARM("PyCharm", listOf("com.jetbrains.pycharm"), FileOpener.JETBRAINS, windowsExecutables = listOf("pycharm64.exe"), editionNames = listOf("PyCharm"), linuxPrograms = listOf("pycharm", "pycharm.sh", "pycharm-professional"), flatpakIds = listOf("com.jetbrains.PyCharm-Professional")),
+    PYCHARM_CE("PyCharm Community", listOf("com.jetbrains.pycharm.ce"), FileOpener.JETBRAINS, windowsExecutables = listOf("pycharm64.exe"), editionNames = listOf("PyCharm Community"), linuxPrograms = listOf("pycharm", "pycharm.sh", "pycharm-community"), flatpakIds = listOf("com.jetbrains.PyCharm-Community")),
+    WEBSTORM("WebStorm", listOf("com.jetbrains.WebStorm"), FileOpener.JETBRAINS, windowsExecutables = listOf("webstorm64.exe"), linuxPrograms = listOf("webstorm", "webstorm.sh"), flatpakIds = listOf("com.jetbrains.WebStorm")),
+    PHPSTORM("PhpStorm", listOf("com.jetbrains.PhpStorm"), FileOpener.JETBRAINS, windowsExecutables = listOf("phpstorm64.exe"), linuxPrograms = listOf("phpstorm", "phpstorm.sh"), flatpakIds = listOf("com.jetbrains.PhpStorm")),
+    RIDER("Rider", listOf("com.jetbrains.rider"), FileOpener.JETBRAINS, windowsExecutables = listOf("rider64.exe"), linuxPrograms = listOf("rider", "rider.sh"), flatpakIds = listOf("com.jetbrains.Rider")),
+    RUBYMINE("RubyMine", listOf("com.jetbrains.rubymine"), FileOpener.JETBRAINS, windowsExecutables = listOf("rubymine64.exe"), linuxPrograms = listOf("rubymine", "rubymine.sh"), flatpakIds = listOf("com.jetbrains.RubyMine")),
+    ANDROID_STUDIO("Android Studio", listOf("com.google.android.studio"), FileOpener.JETBRAINS, windowsExecutables = listOf("studio64.exe"), linuxPrograms = listOf("studio", "studio.sh", "android-studio"), flatpakIds = listOf("com.google.AndroidStudio")),
     VISUAL_STUDIO("Visual Studio", listOf("com.microsoft.visual-studio"), FileOpener.VISUAL_STUDIO, windowsExecutables = listOf("devenv.exe")),
-    ECLIPSE("Eclipse", listOf("org.eclipse.platform.ide", "org.eclipse.sdk.ide"), windowsExecutables = listOf("eclipse.exe")),
+    ECLIPSE("Eclipse", listOf("org.eclipse.platform.ide", "org.eclipse.sdk.ide"), windowsExecutables = listOf("eclipse.exe"), linuxPrograms = listOf("eclipse"), flatpakIds = listOf("org.eclipse.Java")),
     XCODE("Xcode", listOf("com.apple.dt.Xcode"), FileOpener.XCODE),
     LIGHT_TABLE("Light Table", listOf("com.kodowa.LightTable")),
-    RSTUDIO("RStudio", listOf("com.rstudio.desktop", "org.rstudio.RStudio"), windowsExecutables = listOf("rstudio.exe")),
-    NETBEANS("NetBeans", listOf("org.apache.netbeans", "org.netbeans.ide"), windowsExecutables = listOf("netbeans64.exe")),
-    SUBLIME_TEXT("Sublime Text", listOf("com.sublimetext.4", "com.sublimetext.3"), FileOpener.SUBLIME, windowsExecutables = listOf("sublime_text.exe")),
-    CODE_BLOCKS("Code::Blocks", listOf("org.codeblocks.codeblocks"), windowsExecutables = listOf("codeblocks.exe")),
+    RSTUDIO("RStudio", listOf("com.rstudio.desktop", "org.rstudio.RStudio"), windowsExecutables = listOf("rstudio.exe"), linuxPrograms = listOf("rstudio")),
+    NETBEANS("NetBeans", listOf("org.apache.netbeans", "org.netbeans.ide"), windowsExecutables = listOf("netbeans64.exe"), linuxPrograms = listOf("netbeans"), flatpakIds = listOf("org.apache.netbeans")),
+    SUBLIME_TEXT("Sublime Text", listOf("com.sublimetext.4", "com.sublimetext.3"), FileOpener.SUBLIME, windowsExecutables = listOf("sublime_text.exe"), linuxPrograms = listOf("subl", "sublime_text"), flatpakIds = listOf("com.sublimetext.three")),
+    CODE_BLOCKS("Code::Blocks", listOf("org.codeblocks.codeblocks"), windowsExecutables = listOf("codeblocks.exe"), linuxPrograms = listOf("codeblocks"), flatpakIds = listOf("org.codeblocks.codeblocks")),
     NOTEPAD_PLUS_PLUS("Notepad++", emptyList(), FileOpener.NOTEPAD_PLUS_PLUS, windowsExecutables = listOf("notepad++.exe")),
-    JUPYTER("Jupyter", listOf("org.jupyter.jupyterlab-desktop"), windowsExecutables = listOf("JupyterLab.exe")),
-    FINDER("Finder", listOf("com.apple.finder"), FileOpener.FINDER, forProjects = false, windowsName = "File Explorer"),
+    JUPYTER("Jupyter", listOf("org.jupyter.jupyterlab-desktop"), windowsExecutables = listOf("JupyterLab.exe"), linuxPrograms = listOf("jupyterlab-desktop", "jlab")),
+    FINDER("Finder", listOf("com.apple.finder"), FileOpener.FINDER, forProjects = false, windowsName = "File Explorer", linuxName = "Files"),
     ;
 
-    /** What it is called: [FINDER] is File Explorer on Windows. */
-    public val displayName: String get() = windowsName?.takeIf { isWindows } ?: macName
+    /** What it is called: [FINDER] is File Explorer on Windows, and Files on Linux (the file manager of the desktop, whichever it is). */
+    public val displayName: String get() = windowsName?.takeIf { isWindows } ?: linuxName?.takeIf { isLinux } ?: macName
 
     public companion object {
         /** The IDE whose [name] this is, as a workspace keeps it, or `null` for one that this version does not know. */
@@ -162,7 +180,7 @@ public data class InstalledProgram(val displayName: String, val executable: Stri
 /**
  * The IDEs that are installed on Windows, with the path of the executable that opens each, in the order of [Ide]: the first of [programs] whose
  * executable's file is one of the IDE's [Ide.windowsExecutables] (whatever the case), and whose name is the IDE's when another IDE has the same
- * executable (the longest of [Ide.windowsNames] that starts it wins: `IntelliJ IDEA Community Edition` is not IntelliJ IDEA), and that [exists];
+ * executable (the longest of [Ide.editionNames] that starts it wins: `IntelliJ IDEA Community Edition` is not IntelliJ IDEA), and that [exists];
  * else the first of its executables that [onPath] finds. File Explorer is always there.
  */
 public fun detectWindowsIdes(programs: List<InstalledProgram>, onPath: (String) -> String?, exists: (String) -> Boolean): Map<Ide, String> {
@@ -171,8 +189,8 @@ public fun detectWindowsIdes(programs: List<InstalledProgram>, onPath: (String) 
         if (!exists(program.executable)) continue
         val file = java.io.File(program.executable.replace('\\', '/')).name
         val candidates = Ide.entries.filter { ide -> ide.windowsExecutables.any { it.equals(file, ignoreCase = true) } }
-        fun nameLength(ide: Ide) = ide.windowsNames.filter { program.displayName.startsWith(it, ignoreCase = true) }.maxOfOrNull { it.length }
-        val ide = candidates.filter { it.windowsNames.isEmpty() || nameLength(it) != null }.maxByOrNull { nameLength(it) ?: 0 } ?: continue
+        fun nameLength(ide: Ide) = ide.editionNames.filter { program.displayName.startsWith(it, ignoreCase = true) }.maxOfOrNull { it.length }
+        val ide = candidates.filter { it.editionNames.isEmpty() || nameLength(it) != null }.maxByOrNull { nameLength(it) ?: 0 } ?: continue
         claimed.putIfAbsent(ide, program.executable)
     }
     return buildMap {
@@ -193,34 +211,40 @@ public fun detectWindowsIdes(programs: List<InstalledProgram>, onPath: (String) 
  */
 public fun windowsOpenFileCommand(ide: Ide, executable: String, path: String, line: Int?, column: Int?, directory: Boolean = false): List<String> {
     require(java.io.File(path).isAbsolute || WINDOWS_ABSOLUTE.matches(path)) { "The path of the file is absolute, not $path" }
+    return launcherOpenFileCommand(ide, listOf(executable), path, line, column, directory)
+}
+
+/**
+ * The command that opens [path] at its [line] and [column] in [ide] where it is run by the words of [launcher] (an executable, or what a desktop
+ * entry of Linux runs, `flatpak run … <id>`), to which its arguments are added: what Windows and Linux do. File Explorer shows a file selected in its
+ * folder, and opens a folder; a folder is given to any other IDE as it is.
+ */
+internal fun launcherOpenFileCommand(ide: Ide, launcher: List<String>, path: String, line: Int?, column: Int?, directory: Boolean): List<String> {
     val column = column?.takeIf { line != null }
-    if (directory && ide.opener != FileOpener.FINDER) return listOf(executable, path)
-    return when (ide.opener) {
+    if (directory && ide.opener != FileOpener.FINDER) return launcher + path
+    return launcher + when (ide.opener) {
         // `/select,` and the path apart: Java puts an argument that has a space in quotes, and File Explorer does not read `"/select,C:\a b"`.
-        FileOpener.FINDER -> if (directory) listOf(executable, path) else listOf(executable, "/select,", path)
+        FileOpener.FINDER -> if (directory) listOf(path) else listOf("/select,", path)
         FileOpener.JETBRAINS -> buildList {
-            add(executable)
             if (line != null) addAll(listOf("--line", line.toString()))
             if (column != null) addAll(listOf("--column", jetBrainsColumn(column)))
             add(path)
         }
         FileOpener.OPENIDEA -> buildList {
-            add(executable)
             if (line != null) addAll(listOf("--line", line.toString()))
             if (column != null) addAll(listOf("--column", column.toString()))
             add(path)
         }
-        FileOpener.VS_CODE -> if (line != null) listOf(executable, "--goto", path + ":$line" + (column?.let { ":$it" } ?: "")) else listOf(executable, path)
-        FileOpener.SUBLIME -> listOf(executable, path + (line?.let { ":$it" } ?: "") + (column?.let { ":$it" } ?: ""))
+        FileOpener.VS_CODE -> if (line != null) listOf("--goto", path + ":$line" + (column?.let { ":$it" } ?: "")) else listOf(path)
+        FileOpener.SUBLIME -> listOf(path + (line?.let { ":$it" } ?: "") + (column?.let { ":$it" } ?: ""))
         FileOpener.NOTEPAD_PLUS_PLUS -> buildList {
-            add(executable)
             if (line != null) add("-n$line")
             if (column != null) add("-c$column")
             add(path)
         }
         // Its `Edit.GoTo` runs once the file is open, whether Visual Studio ran or not (measured); it has no column.
-        FileOpener.VISUAL_STUDIO -> listOf(executable, "/edit", path) + (line?.let { listOf("/command", "Edit.GoTo $it") } ?: emptyList())
-        FileOpener.XCODE, FileOpener.PLAIN -> listOf(executable, path)
+        FileOpener.VISUAL_STUDIO -> listOf("/edit", path) + (line?.let { listOf("/command", "Edit.GoTo $it") } ?: emptyList())
+        FileOpener.XCODE, FileOpener.PLAIN -> listOf(path)
     }
 }
 

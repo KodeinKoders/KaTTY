@@ -112,8 +112,9 @@ jobs:
           fetch-depth: 0
       # libEGL is what Skiko loads on Linux (the image of the ARM64 runner does not have it), and Noto Sans Symbols 2 is the text font of the
       # symbols that the emoji font would draw as pictures (the tests check that it is taken), as a desktop of Ubuntu has it.
-      - name: Install the shells, the virtual display, libEGL and the fonts
-        run: sudo apt-get update && sudo apt-get install --yes zsh fish xvfb libegl1 fonts-noto-core
+      # dbus: the tests of what KaTTY asks the desktop (its portal, its file manager) run a bus of their own, and are skipped without dbus-daemon.
+      - name: Install the shells, the virtual display, libEGL, the fonts and D-Bus
+        run: sudo apt-get update && sudo apt-get install --yes zsh fish xvfb libegl1 fonts-noto-core dbus
       # The runners have folders of zsh's functions that others can write to, and the compinit of /etc/zsh/zshrc then asks whether to use
       # them before the first prompt of every zsh.
       - name: Make the functions of zsh safe for compinit

@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.freedesktop.dbus.annotations.DBusInterfaceName
 import org.freedesktop.dbus.connections.impl.DBusConnection
-import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.types.Variant
@@ -18,14 +17,14 @@ import org.slf4j.LoggerFactory
  * say it there, and Skiko reads nothing on Linux.
  *
  * The flow ends without a value when the portal cannot be asked (no session bus, no portal, one too old to have the setting), and the caller then
- * reads the appearance another way. [connect] gives the connection to the bus, the session's by default, which the flow closes.
+ * reads the appearance another way, whatever failed (a `LinkageError` too: a class that a packaged runtime lacks). [connect] gives the connection to the bus, the session's by default, which the flow closes.
  */
 internal fun portalDarkAppearance(
-    connect: () -> DBusConnection = { DBusConnectionBuilder.forSessionBus().withShared(false).build() },
+    connect: () -> DBusConnection = ::sessionBus,
 ): Flow<Boolean> = callbackFlow {
     val connection = try {
         connect()
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         logger.info("No session bus: the theme of the system is not followed ({})", e.toString())
         close()
         return@callbackFlow
@@ -42,7 +41,7 @@ internal fun portalDarkAppearance(
         } else {
             trySend(scheme == DARK)
         }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         logger.info("The settings portal does not say the color scheme: the theme of the system is not followed ({})", e.toString())
         close()
     }

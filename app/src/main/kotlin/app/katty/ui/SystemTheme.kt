@@ -6,6 +6,8 @@ import androidx.compose.runtime.produceState
 import app.katty.platform.desktopIntegration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.runBlocking
@@ -13,6 +15,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.skiko.SystemTheme
 import org.jetbrains.skiko.currentSystemTheme
+import org.slf4j.LoggerFactory
 
 // How often the appearance of the system is read again where Skiko reads it: what Compose does in its windows.
 private const val SYSTEM_THEME_POLL_MS = 1_000L
@@ -25,8 +28,17 @@ private const val FIRST_READING_TIMEOUT_MS = 1_000L
  * waits for the desktop (a second at most) where the desktop says it itself (on Linux, through D-Bus): not for the UI thread.
  */
 fun readSystemDark(): Boolean {
-    val desktop = desktopIntegration.darkAppearance() ?: return currentSystemTheme == SystemTheme.DARK
+    val desktop = desktopAppearance() ?: return currentSystemTheme == SystemTheme.DARK
     return runBlocking { withTimeoutOrNull(FIRST_READING_TIMEOUT_MS) { runCatching { desktop.first() }.getOrNull() } } ?: false
+}
+
+// What the desktop says, as [rememberSystemDark] and [readSystemDark] read it: a desktop that cannot even be asked (a class that the runtime of the
+// package lacks) is one that says nothing, and Skiko is read.
+private fun desktopAppearance(): Flow<Boolean>? = try {
+    desktopIntegration.darkAppearance()?.catch { LoggerFactory.getLogger("app.katty.ui.SystemTheme").info("The desktop's appearance failed", it) }
+} catch (e: Throwable) {
+    LoggerFactory.getLogger("app.katty.ui.SystemTheme").info("The desktop's appearance cannot be read", e)
+    null
 }
 
 /**
@@ -41,7 +53,7 @@ fun readSystemDark(): Boolean {
 fun rememberSystemDark(follow: Boolean, initial: Boolean): State<Boolean> = produceState(initial, follow) {
     if (!follow) return@produceState
     // A desktop that could not be asked ends its flow: Skiko is read then.
-    desktopIntegration.darkAppearance()?.flowOn(Dispatchers.IO)?.collect { dark -> value = dark }
+    desktopAppearance()?.flowOn(Dispatchers.IO)?.collect { dark -> value = dark }
     while (true) {
         value = withContext(Dispatchers.IO) { currentSystemTheme == SystemTheme.DARK }
         delay(SYSTEM_THEME_POLL_MS)

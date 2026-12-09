@@ -1,6 +1,7 @@
 package app.katty
 
 import app.katty.core.isMacOs
+import app.katty.platform.desktopIntegration
 import java.awt.FileDialog
 import java.awt.Frame
 import javax.swing.JFileChooser
@@ -14,6 +15,8 @@ import javax.swing.UIManager
  * @return The path of the folder, `null` if the user cancelled.
  */
 fun chooseFolder(parent: Frame?, title: String, initial: String? = null): String? {
+    // The desktop's own dialog where Java does not show it (the portal of Linux).
+    desktopIntegration.chooseFolder(title, initial)?.let { return it.path }
     if (!isMacOs) return chooseFolderWithSwing(parent, title, initial)
     // On macOS, a file dialog that is told so chooses folders. It is a property of the whole process, so it is put back.
     val before = System.getProperty(FOR_DIRECTORIES)
@@ -54,6 +57,7 @@ private fun chooseFolderWithSwing(parent: Frame?, title: String, initial: String
  * The panel asks itself before a file that is there is replaced.
  */
 fun chooseSaveFile(parent: Frame?, title: String, directory: String?, name: String): String? {
+    desktopIntegration.chooseSaveFile(title, directory, name)?.let { return it.path }
     val dialog = FileDialog(parent, title, FileDialog.SAVE)
     if (directory != null) dialog.directory = directory
     dialog.file = name

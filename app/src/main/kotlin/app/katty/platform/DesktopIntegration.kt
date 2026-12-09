@@ -60,17 +60,29 @@ internal interface DesktopIntegration {
      * (macOS, Windows), and a flow that ends without a value when the desktop could not be asked.
      */
     fun darkAppearance(): Flow<Boolean>? = null
+
+    /**
+     * Asks for a folder, opened on [initial], with the desktop's own chooser, where the system has one that Java does not show: `null` when it has
+     * none and the caller asks with its own dialog, else the folder chosen, `null` inside when the user cancelled.
+     */
+    fun chooseFolder(title: String, initial: String?): Chosen? = null
+
+    /** Asks where a file is saved, proposing [name] in [directory], with the desktop's own chooser: as [chooseFolder]. */
+    fun chooseSaveFile(title: String, directory: String?, name: String): Chosen? = null
+
+    /** What the desktop's chooser answered: [path] is `null` when the user cancelled. */
+    class Chosen(val path: String?)
 }
 
 /**
- * The shells of a Unix system: zsh, bash, fish and pwsh in the folders of the system and of Homebrew, in those of the `PATH` of the user's login shell
- * (or the application's own), and in `/etc/shells`.
+ * The shells of a Unix system: zsh, bash, fish and pwsh in the folders of the system and of Homebrew, then in [extraFolders] (Linuxbrew's on Linux),
+ * in those of the `PATH` of the user's login shell (or the application's own), and in `/etc/shells`.
  */
-internal fun unixShells(): List<InstalledShell> = try {
+internal fun unixShells(extraFolders: List<String> = emptyList()): List<InstalledShell> = try {
     val path = AgentDetection.knownLoginPath ?: System.getenv("PATH").orEmpty()
     val etcShells = File("/etc/shells").takeIf { it.isFile }?.readLines().orEmpty()
     detectUnixShells(
-        UNIX_SHELL_FOLDERS + path.split(':').filter { it.isNotBlank() },
+        UNIX_SHELL_FOLDERS + extraFolders + path.split(':').filter { it.isNotBlank() },
         etcShells,
         isExecutable = { File(it).let { file -> file.isFile && file.canExecute() } },
         canonical = { runCatching { File(it).canonicalPath }.getOrDefault(it) },

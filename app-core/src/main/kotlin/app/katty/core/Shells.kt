@@ -57,6 +57,12 @@ private val UNIX_SHELLS = listOf("zsh", "bash", "fish", "pwsh")
 public val UNIX_SHELL_FOLDERS: List<String> = listOf("/bin", "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin")
 
 /**
+ * The folders of Homebrew on Linux (Linuxbrew), after [UNIX_SHELL_FOLDERS]: where its installer puts it for every user, and in the [home] of a user
+ * who cannot write there. A shell that it installs is otherwise only found when the user's login shell has it on its `PATH`.
+ */
+public fun linuxbrewShellFolders(home: String): List<String> = listOf("/home/linuxbrew/.linuxbrew/bin", "${home.trimEnd('/')}/.linuxbrew/bin")
+
+/**
  * The shells of a Unix system (zsh, bash, fish and pwsh): in [folders] (the system's, then the folders of the `PATH`) and the lines of [etcShells]
  * (`/etc/shells`), the ones that [isExecutable] says are there. A file that two paths lead to ([canonical]: `/bin/bash` and a link to it) is one shell,
  * found at the first path. Each starts as a login shell (`-l`; pwsh's is `-Login`, which must be its first parameter). Two shells of the same name are

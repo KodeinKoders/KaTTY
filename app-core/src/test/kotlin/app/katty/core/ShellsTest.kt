@@ -26,6 +26,19 @@ class ShellsTest {
         assertEquals(listOf("/usr/local/bin/pwsh", "-Login", "-NoLogo"), shells.last().argv, "-Login must be the first parameter of pwsh")
     }
 
+    @Test
+    fun theShellsOfLinuxbrewAreFoundForEveryUserAndInTheHome() {
+        val executables = setOf("/bin/bash", "/home/linuxbrew/.linuxbrew/bin/fish", "/home/me/.linuxbrew/bin/zsh")
+        val shells = detectUnixShells(
+            UNIX_SHELL_FOLDERS + linuxbrewShellFolders("/home/me/"),
+            etcShells = emptyList(),
+            isExecutable = { it in executables },
+            canonical = { it },
+        )
+
+        assertEquals(listOf("/bin/bash", "/home/linuxbrew/.linuxbrew/bin/fish", "/home/me/.linuxbrew/bin/zsh"), shells.map { it.id })
+    }
+
     private val windowsFiles = setOf(
         "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
         "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",

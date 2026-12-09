@@ -682,6 +682,9 @@ compose {
             modules("jdk.unsupported")
             // The updates read their manifest and download the disk image with java.net.http's HttpClient.
             modules("java.net.http")
+            // D-Bus on Linux (dbus-java): the user's id for the bus's EXTERNAL authentication is jdk.security.auth's `UnixSystem`, and the
+            // credentials of the Unix domain socket are jdk.net's. Without them the bundle could not talk to the desktop (jdeps on its jars).
+            modules("jdk.security.auth", "jdk.net")
 
             windows {
                 // For the user who installs it, in their profile: no administrator is needed, and KaTTY keeps its files in theirs anyway.
