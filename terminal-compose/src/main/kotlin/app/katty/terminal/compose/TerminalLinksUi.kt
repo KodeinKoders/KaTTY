@@ -194,13 +194,13 @@ public fun openInBrowser(url: String, openPage: (File) -> Unit = ::browseFile) {
                 is LinkAction.Browse -> desktop?.isSupported(Desktop.Action.BROWSE)?.also { if (it) desktop.browse(action.uri) }
                 is LinkAction.BrowsePage -> true.also { openPage(action.file) }
                 is LinkAction.OpenFolder -> desktop?.isSupported(Desktop.Action.OPEN)?.also { if (it) desktop.open(action.folder) }
-                // Windows has no `BROWSE_FILE_DIR`: File Explorer shows a file selected in its folder with `/select,`, and opens nothing. The
-                // path is an argument of its own: Java puts one that has a space in quotes, and File Explorer does not read `"/select,C:\a b"`.
-                is LinkAction.Reveal -> if (isWindows) {
-                    ProcessBuilder("explorer.exe", "/select,", action.file.absolutePath).start()
-                    true
-                } else {
-                    desktop?.isSupported(Desktop.Action.BROWSE_FILE_DIR)?.also { if (it) desktop.browseFileDirectory(action.file) }
+                is LinkAction.Reveal -> when (val route = revealRoute(action.file, isWindows) { desktop?.isSupported(it) == true }) {
+                    // The path is an argument of its own: Java puts one that has a space in quotes, and File Explorer does not read
+                    // `"/select,C:\a b"`.
+                    RevealRoute.Explorer -> true.also { ProcessBuilder("explorer.exe", "/select,", action.file.absolutePath).start() }
+                    RevealRoute.BrowseFileDirectory -> true.also { desktop?.browseFileDirectory(action.file) }
+                    is RevealRoute.OpenFolder -> true.also { desktop?.open(route.folder) }
+                    RevealRoute.None -> false
                 }
                 is LinkAction.Refuse -> true
             }
@@ -209,6 +209,33 @@ public fun openInBrowser(url: String, openPage: (File) -> Unit = ::browseFile) {
             logger.warn("Could not open {}", url, e)
         }
     }
+}
+
+/** How a file is shown in the file manager of the system, which [revealRoute] chooses. */
+internal sealed interface RevealRoute {
+    /** Windows: File Explorer shows the file selected in its folder (`/select,`). */
+    data object Explorer : RevealRoute
+
+    /** The system shows it selected in its folder (`Desktop.browseFileDirectory`: macOS). */
+    data object BrowseFileDirectory : RevealRoute
+
+    /** The system cannot select it (Linux: AWT has no `BROWSE_FILE_DIR` there), and its folder is opened, which runs nothing. */
+    data class OpenFolder(val folder: File) : RevealRoute
+
+    /** The system can do neither. */
+    data object None : RevealRoute
+}
+
+/**
+ * How [file] is shown: selected in its folder where the system can ([supports] says what AWT's `Desktop` does), else its folder is opened. The
+ * file itself is never opened: it may run.
+ */
+internal fun revealRoute(file: File, windows: Boolean, supports: (Desktop.Action) -> Boolean): RevealRoute = when {
+    // Windows has no `BROWSE_FILE_DIR`: File Explorer shows a file selected in its folder with `/select,`, and opens nothing.
+    windows -> RevealRoute.Explorer
+    supports(Desktop.Action.BROWSE_FILE_DIR) -> RevealRoute.BrowseFileDirectory
+    supports(Desktop.Action.OPEN) -> file.absoluteFile.parentFile?.takeIf { it.isDirectory }?.let { RevealRoute.OpenFolder(it) } ?: RevealRoute.None
+    else -> RevealRoute.None
 }
 
 /** What [openInBrowser] does with a page of the web by default: the system browses its `file:` address, which opens the application of its type. */

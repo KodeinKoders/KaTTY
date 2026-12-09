@@ -25,6 +25,18 @@ class LinkActionTest {
         }
     }
 
+    @Test
+    fun aFileIsShownInItsFolderOrItsFolderIsOpenedAndTheFileNever() {
+        val script = file("deploy.sh")
+        val all = { _: java.awt.Desktop.Action -> true }
+        assertEquals(RevealRoute.Explorer, revealRoute(script, windows = true, supports = all))
+        assertEquals(RevealRoute.BrowseFileDirectory, revealRoute(script, windows = false, supports = all))
+        // Linux: AWT cannot select a file in its folder, and the folder is opened.
+        val noSelection = { action: java.awt.Desktop.Action -> action != java.awt.Desktop.Action.BROWSE_FILE_DIR }
+        assertEquals(RevealRoute.OpenFolder(directory.absoluteFile), revealRoute(script, windows = false, supports = noSelection))
+        assertEquals(RevealRoute.None, revealRoute(script, windows = false, supports = { false }))
+    }
+
     // The path of [file] in a `file://` address, as a program writes it: on Windows its drive after a slash, and slashes (`/C:/Users/me`).
     private fun addressPath(file: File): String = if (isWindows) "/" + file.path.replace('\\', '/') else file.path
 
