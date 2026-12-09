@@ -37,7 +37,8 @@ private const val RELEASED = KeyEvent.KEY_RELEASED
 private const val TYPED = KeyEvent.KEY_TYPED
 
 class KeyTranslatorTest {
-    private val keys = KeyTranslator()
+    // A Mac's: its Option types characters unless it is asked to be Alt. [pcAltIsAlways] has a PC's.
+    private val keys = KeyTranslator(mac = true)
 
     @Test
     fun printableKeysAreSentAsTheTextThatWasTypedByTheKey() {
@@ -151,7 +152,7 @@ class KeyTranslatorTest {
 
     @Test
     fun optionIsAltWhenAskedAndTheKeyIsSentInsteadOfTheCharacter() {
-        val keys = KeyTranslator(TerminalOptionAsAlt.BOTH)
+        val keys = KeyTranslator(TerminalOptionAsAlt.BOTH, mac = true)
         val option = InputEvent.ALT_DOWN_MASK
 
         // Option+B types ∫: the press is what is sent, as Alt and B, and the character is dropped.
@@ -165,7 +166,7 @@ class KeyTranslatorTest {
 
     @Test
     fun optionAsAltKeepsWhatShiftMakesOfTheKey() {
-        val keys = KeyTranslator(TerminalOptionAsAlt.BOTH)
+        val keys = KeyTranslator(TerminalOptionAsAlt.BOTH, mac = true)
         val altShift = InputEvent.ALT_DOWN_MASK or InputEvent.SHIFT_DOWN_MASK
 
         assertEquals(
@@ -185,10 +186,31 @@ class KeyTranslatorTest {
     }
 
     @Test
+    fun pcAltIsAlways() {
+        // Whatever the host asks of Option, which is a Mac's.
+        val keys = KeyTranslator(TerminalOptionAsAlt.NONE, mac = false)
+        val alt = InputEvent.ALT_DOWN_MASK
+
+        keys.translate(keyInfo(PRESSED, KeyEvent.VK_ALT, modifiers = alt, location = KeyEvent.KEY_LOCATION_LEFT))
+        val press = KeyInput(TerminalKey.B, mods = setOf(TerminalModifier.ALT), text = "b", unshiftedCodepoint = 'b'.code)
+        assertEquals(press, keys.translate(keyInfo(PRESSED, KeyEvent.VK_B, 'b', alt)))
+        assertNull(keys.translate(keyInfo(TYPED, KeyEvent.VK_UNDEFINED, 'b', alt)), "Sent once, from the press")
+        assertEquals(
+            KeyInput(TerminalKey.B, TerminalKeyAction.RELEASE, setOf(TerminalModifier.ALT), unshiftedCodepoint = 'b'.code),
+            keys.translate(keyInfo(RELEASED, KeyEvent.VK_B, 'b', alt)),
+        )
+        keys.translate(keyInfo(RELEASED, KeyEvent.VK_ALT, location = KeyEvent.KEY_LOCATION_LEFT))
+
+        // AltGr, which AWT does not report as Alt on Linux, types the character of the layout.
+        assertNull(keys.translate(keyInfo(PRESSED, KeyEvent.VK_E, '€', InputEvent.ALT_GRAPH_DOWN_MASK)))
+        assertEquals(KeyInput(TerminalKey.E, text = "€", unshiftedCodepoint = 'e'.code), keys.translate(keyInfo(TYPED, KeyEvent.VK_UNDEFINED, '€')))
+    }
+
+    @Test
     fun onlyTheOptionKeyThatWasAskedForIsAlt() {
         val option = InputEvent.ALT_DOWN_MASK
-        val left = KeyTranslator(TerminalOptionAsAlt.LEFT)
-        val right = KeyTranslator(TerminalOptionAsAlt.RIGHT)
+        val left = KeyTranslator(TerminalOptionAsAlt.LEFT, mac = true)
+        val right = KeyTranslator(TerminalOptionAsAlt.RIGHT, mac = true)
 
         left.translate(keyInfo(PRESSED, KeyEvent.VK_ALT, modifiers = option, location = KeyEvent.KEY_LOCATION_RIGHT))
         right.translate(keyInfo(PRESSED, KeyEvent.VK_ALT, modifiers = option, location = KeyEvent.KEY_LOCATION_RIGHT))

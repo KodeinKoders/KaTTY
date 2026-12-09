@@ -95,9 +95,13 @@ public enum class TerminalOptionAsAlt {
  * shortcuts are not sent either, whether the key has text or not (only the modifier keys themselves are). The keys that edit the line (Option or Command and the arrows) are the terminal's
  * shortcuts, taken before: see [lineEditingText].
  *
+ * **Off macOS ([mac] false) Alt is always the program's Alt**, whatever [optionAsAlt] says, as in the terminals of Linux and Windows: Alt+B is
+ * `ESC b`. The key that types characters there is AltGr, which AWT does not report as Alt on Linux (it is `ALT_GRAPH`), so it still types
+ * them. On Windows AltGr is Control and Alt, which is sent as a Control combination, as before (not tried on a real keyboard).
+ *
  * Not thread-safe: it is used from the UI thread.
  */
-internal class KeyTranslator(private val optionAsAlt: TerminalOptionAsAlt = TerminalOptionAsAlt.NONE) {
+internal class KeyTranslator(private val optionAsAlt: TerminalOptionAsAlt = TerminalOptionAsAlt.NONE, private val mac: Boolean = isMac) {
     // The AWT key codes that are down, which is how a repeat is told from a press.
     private val down = HashSet<Int>()
 
@@ -132,8 +136,8 @@ internal class KeyTranslator(private val optionAsAlt: TerminalOptionAsAlt = Term
         highSurrogate = null
     }
 
-    // Whether the Option that is down is the program's Alt.
-    private fun optionIsAlt(event: KeyInfo): Boolean = event.alt && when (optionAsAlt) {
+    // Whether the Option that is down is the program's Alt: always, for the Alt of a PC.
+    private fun optionIsAlt(event: KeyInfo): Boolean = event.alt && !mac || event.alt && when (optionAsAlt) {
         TerminalOptionAsAlt.NONE -> false
         TerminalOptionAsAlt.BOTH -> true
         TerminalOptionAsAlt.LEFT -> leftOption
