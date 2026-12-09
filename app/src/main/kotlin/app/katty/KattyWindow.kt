@@ -158,7 +158,6 @@ import app.katty.ui.Katty
 import org.jetbrains.jewel.ui.component.DefaultButton
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.window.DecoratedWindowScope
-import org.jetbrains.jewel.window.TitleBar
 import org.jetbrains.jewel.window.TitleBarScope
 import java.awt.Desktop
 import java.io.File
@@ -182,7 +181,7 @@ internal fun DecoratedWindowScope.KattyWindowContent(
     updates: UpdateControls = UpdateControls.NONE,
 ) {
     KattyWindowContent(store, registry, tracker, sessionUsage, directories, attentionSound, bridge, onOpenBoardWindow, onOpenAbout, keys, window, recent, updates) { content ->
-        TitleBar { content() }
+        KattyTitleBar { content() }
     }
 }
 
@@ -345,7 +344,13 @@ internal fun KattyWindowContent(
     val now = rememberNow()
     val usageNow = java.time.Instant.ofEpochMilli(now)
     val windowFocused = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(windowFocused) { if (windowFocused) { detectTick++; registry.environments.refresh() } }
+    LaunchedEffect(windowFocused) {
+        if (windowFocused) {
+            detectTick++
+            registry.environments.refresh()
+            withContext(Dispatchers.IO) { WindowButtons.refresh() }
+        }
+    }
     // The environments that exist, read again with what is installed: the files may have been edited meanwhile.
     val environmentListing by registry.environments.listing.collectAsState()
     // What the projects and workspaces show of their environments, and what changes them, wherever they are listed.

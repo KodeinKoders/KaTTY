@@ -45,7 +45,6 @@ import androidx.compose.ui.window.rememberWindowState
 import app.katty.ui.Katty
 import app.katty.ui.UiScale
 import org.jetbrains.jewel.window.DecoratedWindow
-import org.jetbrains.jewel.window.TitleBar
 import org.slf4j.LoggerFactory
 import java.awt.Desktop
 import java.awt.EventQueue
@@ -164,7 +163,7 @@ internal fun AboutWindow(uiScale: Float, onClose: () -> Unit, updates: UpdateCon
         },
     ) {
         UiScale(uiScale) {
-            TitleBar { Text("About $APP_NAME", color = Katty.colors.text) }
+            KattyTitleBar { Text("About $APP_NAME", color = Katty.colors.text) }
             AboutContent(updates = updates)
         }
     }

@@ -5,14 +5,16 @@ import app.katty.core.Ide
 import app.katty.core.InstalledShell
 import app.katty.core.UNIX_SHELL_FOLDERS
 import app.katty.core.detectUnixShells
+import app.katty.platform.linux.LinuxDesktopIntegration
 import app.katty.platform.macos.MacosDesktopIntegration
 import app.katty.platform.windows.WindowsDesktopIntegration
 import org.slf4j.LoggerFactory
 import app.katty.terminal.TerminalFilePosition
+import app.katty.ui.WindowButtonLayout
 import java.io.File
 
 // What the application asks of the system it runs on, which each system does its own way: one implementation for each, in a package of its own
-// (`macos`, `windows`), chosen once by [desktopIntegration]. Nothing outside this package uses an implementation directly (PlatformBoundaryTest checks it).
+// (`macos`, `windows`, `linux`), chosen once by [desktopIntegration]. Nothing outside this package uses an implementation directly (PlatformBoundaryTest checks it).
 
 /** What the application does with the desktop of the system: the applications that are installed, and its own behaviour there. */
 internal interface DesktopIntegration {
@@ -45,6 +47,12 @@ internal interface DesktopIntegration {
 
     /** The shells that are installed, which the terminals can start (see `Settings.shell`). It looks at the disk: not for the UI thread. */
     fun installedShells(): List<InstalledShell>
+
+    /**
+     * Where the buttons of a window are, which only a window that draws them itself reads (on Linux, see `KattyTitleBar`). It may ask the desktop:
+     * not for the UI thread.
+     */
+    fun windowButtonLayout(): WindowButtonLayout = WindowButtonLayout.DEFAULT
 }
 
 /**
@@ -78,21 +86,25 @@ internal fun browse(page: File) {
 internal val desktopIntegration: DesktopIntegration = when {
     System.getProperty("os.name").orEmpty().startsWith("Mac") -> MacosDesktopIntegration
     System.getProperty("os.name").orEmpty().startsWith("Windows") -> WindowsDesktopIntegration
-    else -> object : DesktopIntegration {
-        override fun installedIdes(): Map<Ide, String> = emptyMap()
+    System.getProperty("os.name").orEmpty().startsWith("Linux") -> LinuxDesktopIntegration
+    else -> UnknownDesktopIntegration
+}
 
-        override fun openIn(application: String, directory: String) {}
+/** What a system that has no implementation of its own does: it knows of no IDE, and shows nothing. */
+internal object UnknownDesktopIntegration : DesktopIntegration {
+    override fun installedIdes(): Map<Ide, String> = emptyMap()
 
-        override fun openFile(ide: Ide, application: String, file: TerminalFilePosition) {}
+    override fun openIn(application: String, directory: String) {}
 
-        override fun reveal(path: String) {
-            LoggerFactory.getLogger(DesktopIntegration::class.java).warn("This system has no way to show {} in a file manager", path)
-        }
+    override fun openFile(ide: Ide, application: String, file: TerminalFilePosition) {}
 
-        override fun openWebPage(page: File) = browse(page)
-
-        override fun disablePressAndHold() {}
-
-        override fun installedShells(): List<InstalledShell> = unixShells()
+    override fun reveal(path: String) {
+        LoggerFactory.getLogger(DesktopIntegration::class.java).warn("This system has no way to show {} in a file manager", path)
     }
+
+    override fun openWebPage(page: File) = browse(page)
+
+    override fun disablePressAndHold() {}
+
+    override fun installedShells(): List<InstalledShell> = unixShells()
 }
