@@ -28,7 +28,7 @@ internal fun desktopEntries(folders: List<String> = dataFolders()): List<Desktop
         try {
             Files.walk(applications, MAX_DEPTH).use { files ->
                 for (file in files.filter { it.extension == "desktop" && Files.isRegularFile(it) }.sorted().toList()) {
-                    val id = applications.relativize(file).toString().removeSuffix(".desktop").replace('/', '-')
+                    val id = applications.relativize(file).joinToString("-").removeSuffix(".desktop")
                     if (id in entries) continue
                     val entry = runCatching { parseDesktopEntry(id, file.readText()) }.getOrNull() ?: continue
                     entries[id] = entry

@@ -85,7 +85,7 @@ public fun execWithFile(exec: String, file: String): List<String>? {
             FIELD_CODE.matches(word) -> when (word[1]) {
                 // One file: a second field code of a file is dropped.
                 'f', 'F' -> file.takeUnless { placed }.also { placed = true }
-                'u', 'U' -> java.nio.file.Path.of(file).toUri().toASCIIString().takeUnless { placed }.also { placed = true }
+                'u', 'U' -> fileUri(file).takeUnless { placed }.also { placed = true }
                 else -> null
             }
             else -> word.replace("%%", "%")
@@ -217,3 +217,6 @@ public fun linuxOpenFileCommand(ide: Ide, launcher: String, path: String, line: 
     require(ide != Ide.FINDER) { "The file manager is asked through D-Bus" }
     return launcherOpenFileCommand(ide, linuxLauncherWords(launcher), path, line, column, directory)
 }
+
+/** The `file` address of an absolute path of Linux, its spaces and the characters that are not ASCII escaped, whatever system reads it. */
+internal fun fileUri(path: String): String = java.net.URI("file", "", path, null).toASCIIString()

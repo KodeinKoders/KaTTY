@@ -167,6 +167,8 @@ class LinuxIdesTest {
         )
         // Ubuntu's snap (firefox_firefox.desktop).
         assertEquals(listOf("/snap/bin/firefox", "file:///home/me/page.html"), execWithFile("/snap/bin/firefox %u", "/home/me/page.html"))
+        // The address is the one of a path of Linux on every system (a Windows that runs the tests would make `/home` a path of its drive).
+        assertEquals(listOf("firefox", "file:///home/me/%C3%A9t%C3%A9.html"), execWithFile("firefox %u", "/home/me/été.html"))
         // An entry with no place for a file gets it at the end, and its other field codes are dropped.
         assertEquals(listOf("browser", "--new-window", "/p.html"), execWithFile("browser --new-window %i", "/p.html"))
     }
