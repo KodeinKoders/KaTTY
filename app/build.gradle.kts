@@ -610,6 +610,19 @@ val notOnWindows = mapOf(
     "app.katty.terminals.AgentTrackerTest.theIdleRecordOfAnAgentThatEndedIsNotTheNextProgramsCard" to "a program run by a shell that is not the first process of its terminal",
 )
 
+val notOnLinux = mapOf(
+    // The updates of macOS: Linux will have its own.
+    "app.katty.update.BundleSwapTest" to "macOS's renamex_np on bundles",
+    "app.katty.update.ManagedPreferencesTest" to "the managed preferences of macOS (CFPreferences, defaults)",
+    "app.katty.update.RunningBundleTest" to "the paths of a bundle of macOS",
+    "app.katty.update.UpdateVerifierTest" to "codesign, hdiutil and spctl of macOS",
+    "app.katty.update.UpdaterTest.aNewerVersionIsDownloadedAndInstalledOnQuit" to "a bundle of macOS swapped by renamex_np",
+    // The JetBrains Runtime of Linux refuses ExtendedWatchEventModifier.FILE_TREE: only the root of a tree is watched, and it is read every 5 s.
+    "app.katty.terminals.GitTreeWatcherTest.anEditDeepInTheTreeIsTold" to "a watch of all the folders of a tree",
+    "app.katty.terminals.GitTreeWatcherTest.whatGitDoesIsToldAndWhatSaysNothingOfTheStatusIsNot" to "a watch of all the folders of a tree",
+    "app.katty.terminals.GitTreeWatcherTest.whatGitDoesInALinkedTreeIsTold" to "a watch of all the folders of a tree",
+)
+
 tasks.test {
     // KATTY_TEST_PROGRAM=1 runs the scripts of the tests with TestProgram on a Unix system too (TestShell.kt): the tests run again when it changes.
     inputs.property("testProgram", providers.environmentVariable("KATTY_TEST_PROGRAM").orElse(""))
@@ -620,6 +633,9 @@ tasks.test {
     environment("SHELL", "/bin/zsh")
     if (System.getProperty("os.name").startsWith("Windows")) {
         filter { notOnWindows.keys.forEach(::excludeTestsMatching) }
+    }
+    if (System.getProperty("os.name").startsWith("Linux")) {
+        filter { notOnLinux.keys.forEach(::excludeTestsMatching) }
     }
 }
 

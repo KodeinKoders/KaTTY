@@ -1,5 +1,6 @@
 package app.katty
 
+import app.katty.core.isLinux
 import app.katty.screens.fixedKeys
 import app.katty.screens.shortcutKeys
 import java.awt.event.KeyEvent as Awt
@@ -7,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.Assume.assumeTrue
 
 /** The shortcuts of a PC (Windows, Linux), whatever the system that runs the tests: [ShortcutBindingsTest] has a Mac's. */
 class PcShortcutsTest {
@@ -74,6 +76,18 @@ class PcShortcutsTest {
         }
         assertEquals(BindingCheck.Ok, check(key(Awt.VK_E, alt = true, shift = true)))
         assertEquals(BindingCheck.Ok, check(key(Awt.VK_F5, ctrl = true)))
+    }
+
+    @Test
+    fun onLinuxTheDesktopKeepsItsAltKeysAndTheWindowsKeyIsSuper() {
+        assumeTrue("Linux's", isLinux)
+        fun check(binding: KeyBinding) = map.check(AppShortcut.FIND, binding)
+
+        for (code in listOf(Awt.VK_F2, Awt.VK_F7, Awt.VK_F8)) {
+            assertTrue(check(key(code, alt = true)) is BindingCheck.Reserved, "${key(code, alt = true).label(pc)}: ${check(key(code, alt = true))}")
+        }
+        assertEquals(BindingCheck.Ok, check(key(Awt.VK_F7, alt = true, shift = true)))
+        assertEquals("Super+E", KeyBinding(Awt.VK_E, meta = true).label(pc))
     }
 
     @Test

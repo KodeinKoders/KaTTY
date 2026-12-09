@@ -39,7 +39,7 @@ internal class OmpStore(private val agentDirectory: Path = defaultAgentDirectory
      * what says so is not there or is not its own.
      */
     fun sessionFor(cwd: String, startedAtMs: Long, tty: String?, argv: List<String>): String? {
-        val breadcrumb = tty?.takeIf { it.isNotEmpty() && '/' !in it }?.let { agentDirectory.resolve("terminal-sessions").resolve(it) } ?: return null
+        val breadcrumb = tty?.let(::terminalId)?.let { agentDirectory.resolve("terminal-sessions").resolve(it) } ?: return null
         return try {
             if (!breadcrumb.isRegularFile()) return null
             val lines = Files.readAllLines(breadcrumb)
@@ -65,3 +65,9 @@ internal class OmpStore(private val agentDirectory: Path = defaultAgentDirectory
         fun defaultAgentDirectory(): Path = Path.of(System.getProperty("user.home"), ".omp", "agent")
     }
 }
+
+/**
+ * The name omp gives the terminal [tty] (its path without `/dev/`: `ttys018` on macOS, `pts/3` on Linux), which its breadcrumb is named after: the slashes
+ * are dashes (`pts-3`), as omp's `getTerminalId` makes them. `null` for a name that is no terminal's.
+ */
+internal fun terminalId(tty: String): String? = tty.replace('/', '-').takeIf { it.isNotEmpty() && it != "." && it != ".." && '\\' !in it }

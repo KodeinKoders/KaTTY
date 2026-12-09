@@ -44,6 +44,11 @@ val notOnWindows = mapOf(
     "app.katty.core.TerminalSnapshotStoreTest.theFilesAreForTheUserOnly" to "POSIX permissions",
 )
 
+// The tests that do not run on Linux, and why.
+val notOnLinux = mapOf(
+    "app.katty.core.GitStatusTest.theShimOfMacOSIsOnlyTakenWithTheDeveloperTools" to "the shim of git of macOS: /usr/bin/git is git itself on Linux",
+)
+
 tasks.test {
     // KATTY_TEST_PROGRAM=1 runs the scripts of the tests with TestProgram on a Unix system too (TestShell.kt): the tests run again when it changes.
     inputs.property("testProgram", providers.environmentVariable("KATTY_TEST_PROGRAM").orElse(""))
@@ -51,6 +56,9 @@ tasks.test {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     if (System.getProperty("os.name").startsWith("Windows")) {
         filter { notOnWindows.keys.forEach(::excludeTestsMatching) }
+    }
+    if (System.getProperty("os.name").startsWith("Linux")) {
+        filter { notOnLinux.keys.forEach(::excludeTestsMatching) }
     }
 }
 

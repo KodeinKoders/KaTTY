@@ -532,6 +532,8 @@ class WorkspaceAreaTest {
         store.addProject(tmpDirectory)
         val terminal = store.state.value.selection.terminal!!
         show()
+        // The name of the program is polled: the rename starts from it once it is known.
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithContentDescription("Terminal $interactiveShellName").fetchSemanticsNodes().isNotEmpty() }
 
         onNodeWithContentDescription("Pane menu").performClick()
         onNodeWithText("Rename terminal").performClick()

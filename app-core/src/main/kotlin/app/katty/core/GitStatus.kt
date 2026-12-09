@@ -101,7 +101,8 @@ public object GitStatusReader {
 
     internal fun findGit(path: String, developerDirectory: () -> String? = ::developerDirectory): String? {
         val candidate = findExecutable("git", path) ?: return null
-        if (candidate.toString() != "/usr/bin/git") return candidate.toString()
+        // macOS's /usr/bin/git is a shim of the developer tools; on Linux it is git.
+        if (!isMacOs || candidate.toString() != "/usr/bin/git") return candidate.toString()
         val tools = developerDirectory() ?: return null
         return candidate.toString().takeIf { Files.isExecutable(Path.of(tools, "usr", "bin", "git")) }
     }

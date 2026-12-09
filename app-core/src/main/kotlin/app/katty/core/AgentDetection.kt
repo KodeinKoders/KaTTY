@@ -1,5 +1,6 @@
 package app.katty.core
 
+import app.katty.terminal.userShell
 import java.nio.file.Path
 
 /**
@@ -26,8 +27,6 @@ public object AgentDetection {
         // Only the user's own shell says what the user's PATH is.
         return readLoginShellPath(shell, timeoutMs)?.also { if (shell == userShell()) knownLoginPath = it }
     }
-
-    private fun userShell(): String = System.getenv("SHELL") ?: "/bin/zsh"
 
     // The shell is interactive as well as a login one, as the shell of a terminal is: a folder that the file of the interactive shells adds
     // (`.zshrc`, where the installer of Claude Code puts `~/.local/bin`) is not in the `PATH` of a login shell that is not interactive. A shell

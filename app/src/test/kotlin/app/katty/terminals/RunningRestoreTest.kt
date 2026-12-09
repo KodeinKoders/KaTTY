@@ -129,7 +129,8 @@ class RunningRestoreTest {
         registry.sync(store.state.value)
 
         awaitUntil("the line to be typed") { screen().lines().any { it.endsWith((if (isWindows) "> " else "% ") + waits.joinToString(" ")) } }
-        assertEquals(shell, processName(), "It did not run")
+        // The name is polled: the line may be typed before the first poll has seen the shell. A program that ran would have it for 44 s.
+        awaitUntil("the shell to have the terminal: it did not run") { processName() == shell }
         assertNotNull(running(), "The shell's prompt, before the program that was to be typed, does not forget it")
         session().sendText("\r")
         awaitUntil("it to run when the user says so") { processName() == (if (isWindows) "PING" else "sleep") }

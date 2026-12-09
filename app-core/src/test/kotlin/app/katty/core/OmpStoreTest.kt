@@ -49,6 +49,16 @@ class OmpStoreTest {
     }
 
     @Test
+    fun theBreadcrumbOfATerminalOfLinuxHasDashesForItsSlashes() {
+        // omp names the terminal after /proc/self/fd/0, /dev/pts/3, as pts-3.
+        breadcrumb("pts-3", file = session(a))
+
+        assertEquals(a, store().sessionFor(work.toString(), 9_000_000, "pts/3", listOf("omp")))
+        assertNull(store().sessionFor(work.toString(), 9_000_000, "pts/4", listOf("omp")))
+        assertNull(store().sessionFor(work.toString(), 9_000_000, "..", listOf("omp")), "Not a terminal's name")
+    }
+
+    @Test
     fun aFreshSessionIsNoSessionAndNothingIsGuessed() {
         // What `/new` leaves, or an omp that has not been told anything yet: the file is made at the first message.
         breadcrumb("ttys018", file = session(a, materialized = false), fresh = true)

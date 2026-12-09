@@ -3,6 +3,7 @@ package app.katty
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.katty.core.isLinux
 import app.katty.core.isMacOs
 import java.awt.event.KeyEvent as Awt
 
@@ -25,6 +26,9 @@ internal enum class KeyboardStyle {
     }
 }
 
+/** The name of the key that a Mac calls Command, on a PC: the Windows key, which Linux desktops call Super. */
+private val PC_META_KEY: String = if (isLinux) "Super" else "Win"
+
 /**
  * A key and the modifiers that go with it: what a shortcut is bound to. The key is its AWT key code, which is what Compose Desktop's
  * `Key.nativeKeyCode` is: it is the key and not the character, so it is the same physical key on every layout.
@@ -41,7 +45,7 @@ internal data class KeyBinding(
 
     fun modifiersText(style: KeyboardStyle): String = when (style) {
         KeyboardStyle.MAC -> (if (meta) "⌘" else "") + (if (ctrl) "⌃" else "") + (if (alt) "⌥" else "") + (if (shift) "⇧" else "")
-        KeyboardStyle.PC -> (if (meta) "Win+" else "") + (if (ctrl) "Ctrl+" else "") + (if (alt) "Alt+" else "") + (if (shift) "Shift+" else "")
+        KeyboardStyle.PC -> (if (meta) "$PC_META_KEY+" else "") + (if (ctrl) "Ctrl+" else "") + (if (alt) "Alt+" else "") + (if (shift) "Shift+" else "")
     }
 
     /** The key, as it is written next to the modifiers: `D`, `↩`, `F2`, `[` (`Enter` on a PC). */
@@ -265,7 +269,7 @@ internal class ShortcutMap private constructor(private val bindings: Map<AppShor
         private fun modifierCheck(binding: KeyBinding, style: KeyboardStyle): BindingCheck? = when (style) {
             KeyboardStyle.MAC -> if (binding.meta) null else BindingCheck.NeedsModifier
             KeyboardStyle.PC -> when {
-                binding.meta -> BindingCheck.Reserved("${binding.label(style)}: the Windows key is the system's.")
+                binding.meta -> BindingCheck.Reserved("${binding.label(style)}: the $PC_META_KEY key is the system's.")
                 !binding.ctrl && !binding.alt -> BindingCheck.NeedsModifier
                 binding.ctrl && binding.alt -> BindingCheck.Reserved("Ctrl+Alt is AltGr, which types characters on many keyboards.")
                 else -> null
@@ -297,10 +301,15 @@ internal class ShortcutMap private constructor(private val bindings: Map<AppShor
                     binding.alt && binding.keyCode in Awt.VK_A..Awt.VK_Z -> "$label is the program's Meta key (Alt+B and Alt+F move by word)."
                     binding.alt && binding.keyCode in setOf(Awt.VK_F4, Awt.VK_TAB, Awt.VK_SPACE, Awt.VK_ESCAPE) -> "$label is kept by the system."
                     binding.ctrl && binding.keyCode == Awt.VK_ESCAPE -> "$label is kept by the system."
+                    isLinux && binding.alt && binding.keyCode in LINUX_DESKTOP_ALT_KEYS -> "$label is kept by the desktop."
                     else -> null
                 }
             }
         }
+
+        // What GNOME and KDE take with Alt: run a command (F2), move and resize the window (F7, F8). Ctrl+Alt+T, which opens a terminal, is
+        // AltGr and refused anyway.
+        private val LINUX_DESKTOP_ALT_KEYS: Set<Int> = setOf(Awt.VK_F2, Awt.VK_F7, Awt.VK_F8)
 
         // What Control alone types for a program on a PC: the control characters, and the editing of the line by word.
         private val PROGRAM_CTRL_KEYS: Set<Int> = (Awt.VK_A..Awt.VK_Z).toSet() + setOf(

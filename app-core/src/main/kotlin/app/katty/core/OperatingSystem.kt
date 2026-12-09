@@ -11,6 +11,9 @@ public val isWindows: Boolean = System.getProperty("os.name").orEmpty().startsWi
 /** Whether the application runs on macOS. */
 public val isMacOs: Boolean = System.getProperty("os.name").orEmpty().startsWith("Mac")
 
+/** Whether the application runs on Linux. */
+public val isLinux: Boolean = System.getProperty("os.name").orEmpty().startsWith("Linux")
+
 /** The name of the system, as a question to an AI says where a command runs. */
 public val systemName: String = when {
     isMacOs -> "macOS"
