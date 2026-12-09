@@ -110,8 +110,8 @@ class CommandMarksTest {
 
     @Test
     fun aCommandThatTheShellStoppedIsStoppedAndNotFailed() {
-        // Ctrl-Z in an editor: the shell takes the terminal back and says the signal that stopped it, SIGTSTP (18), as the exit code 146.
-        for (code in listOf(145, 146, 149, 150)) {
+        // Ctrl-Z in an editor: the shell takes the terminal back and says the signal that stopped it, SIGTSTP (18 on macOS), as the exit code 146.
+        for (code in stoppedExitCodes) {
             val session = shell(printf(command("emacs", "", code = code), "$a$ $b"))
 
             val mark = session.settled(1).single()

@@ -1,6 +1,7 @@
 package app.katty.terminal.compose
 
 import app.katty.terminal.TerminalCommandMark
+import app.katty.terminal.suspendedExitCode
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -149,7 +150,7 @@ class CommandMarksUiTest {
     fun theTooltipOfACommandThatWasStoppedSaysSoAndHowLongItRan() {
         assertEquals(
             listOf("Stopped, in the background", "Started 2026-11-04 14:22:05", "Ran for 1 min 12 s"),
-            commandMarkLines(mark(1, 0, exitCode = 146), now = start + Duration.ofMinutes(10), zone = paris),
+            commandMarkLines(mark(1, 0, exitCode = suspendedExitCode), now = start + Duration.ofMinutes(10), zone = paris),
         )
     }
 

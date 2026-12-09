@@ -141,8 +141,10 @@ class TerminalSessionTest {
     fun tellsTheProgramTheSizeOfItsCellsInPixelsInTheSizeOfThePty() {
         // The program reads the size of its terminal as TIOCGWINSZ gives it (rows, columns, width and height in
         // pixels) once it was resized: a byte of input tells it to.
+        // TIOCGWINSZ is the system's: `_IOR('t', 104, struct winsize)` on macOS, asm-generic's on Linux.
+        val request = if (testsOnLinux) "0x5413" else "0x40087468"
         val session = start(
-            """stty raw -echo; echo ready; head -c1 >/dev/null; perl -e '${'$'}ws = "\0" x 8; ioctl(STDIN, 0x40087468, ${'$'}ws); print join(" ", unpack("S4", ${'$'}ws)), "\n"'"""
+            """stty raw -echo; echo ready; head -c1 >/dev/null; perl -e '${'$'}ws = "\0" x 8; ioctl(STDIN, $request, ${'$'}ws); print join(" ", unpack("S4", ${'$'}ws)), "\n"'"""
         )
         session.awaitFrame { "ready" in it.text() }
 

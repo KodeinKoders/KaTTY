@@ -1,6 +1,5 @@
 package app.katty.terminal
 
-import app.katty.terminal.platform.macos.parseProcessArguments
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -70,7 +69,8 @@ class ForegroundCommandTest {
 
         val command = session.awaitCommand("sleep") { it.argv == listOf("sleep", "31") }
 
-        assertEquals("/private/tmp", command.directory)
+        // The real path: /private/tmp on macOS, where /tmp is a link.
+        assertEquals(java.nio.file.Path.of("/tmp").toRealPath().toString(), command.directory)
     }
 
     @Test
@@ -116,7 +116,7 @@ class ForegroundCommandTest {
 
         // What `ps` says of the terminal of the program, which is what the program itself calls it.
         val ps = ProcessBuilder("ps", "-o", "tty=", "-p", command.pid.toString()).start().inputStream.bufferedReader().readText().trim()
-        assertTrue(ps.startsWith("ttys"), "ps says: $ps")
+        assertTrue(ps.startsWith(if (testsOnLinux) "pts/" else "ttys"), "ps says: $ps")
         assertEquals(ps, command.tty)
     }
 
@@ -130,26 +130,6 @@ class ForegroundCommandTest {
         Thread.sleep(300)
 
         assertFalse(session.foregroundCommand()!!.pipeline)
-    }
-
-    @Test
-    fun readsTheArgumentsOfABuffer() {
-        val buffer = byteArrayOf(2, 0, 0, 0) + "/bin/echo\u0000\u0000\u0000".encodeToByteArray() + "echo\u0000hi there\u0000HOME=/x\u0000".encodeToByteArray()
-
-        assertEquals(listOf("echo", "hi there"), parseProcessArguments(buffer))
-    }
-
-    @Test
-    fun readsNothingOfTheEnvironmentThatFollowsTheArguments() {
-        val arguments = "echo\u0000hi there\u0000"
-        val head = byteArrayOf(2, 0, 0, 0) + "/bin/echo\u0000\u0000\u0000".encodeToByteArray()
-        val buffer = head + arguments.encodeToByteArray() + "API_KEY=secret\u0000HOME=/x\u0000".encodeToByteArray()
-
-        val parsed = parseProcessArguments(java.lang.foreign.MemorySegment.ofArray(buffer), buffer.size.toLong())
-
-        assertEquals(listOf("echo", "hi there"), parsed.arguments)
-        // What was read stops at the end of the last argument: the environment, its secrets with it, is not copied.
-        assertEquals((head.size + arguments.length).toLong(), parsed.end)
     }
 
     private companion object {

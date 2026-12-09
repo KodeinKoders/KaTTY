@@ -6,6 +6,18 @@ import java.util.Base64
 /** Whether the tests run on Windows, which has no `/bin/sh`. */
 public val testsOnWindows: Boolean = System.getProperty("os.name").startsWith("Windows")
 
+/** Whether the tests run on Linux, whose signals have other numbers than macOS's. */
+public val testsOnLinux: Boolean = System.getProperty("os.name").startsWith("Linux")
+
+/**
+ * The exit codes that a shell says of a job that was stopped, 128 and the signal: SIGSTOP, SIGTSTP (Ctrl-Z), SIGTTIN and SIGTTOU, whose numbers are
+ * the system's.
+ */
+public val stoppedExitCodes: List<Int> = if (testsOnLinux) listOf(147, 148, 149, 150) else listOf(145, 146, 149, 150)
+
+/** The exit code that a shell says of a job that Ctrl-Z stopped: 128 and SIGTSTP. */
+public val suspendedExitCode: Int = stoppedExitCodes[1]
+
 /**
  * The command that runs [script] in a terminal: `/bin/sh` on a Unix system, and on Windows [TestProgram], which runs the part of `sh` that the
  * tests use, the same way (`TestProgramTest` compares them).

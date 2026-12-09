@@ -326,7 +326,7 @@ class ShellIntegrationTest {
         assertEquals(prompt + 2, mark.bottom, "To the last line of the output")
     }
 
-    // What Ctrl-Z does to an editor: it is stopped, the shell takes the terminal back and says the exit code 128 and the signal (146).
+    // What Ctrl-Z does to an editor: it is stopped, the shell takes the terminal back and says the exit code 128 and the signal (146 on macOS).
     private fun aStoppedCommandIsStoppedAndNotFailed(shell: String) {
         val directory = Files.createTempDirectory("katty-start").also { it.toFile().deleteOnExit() }
         val session = start(shell, emptyHome(), directory)
@@ -338,7 +338,7 @@ class ShellIntegrationTest {
 
         await("the mark") { session.frames.value.commandMarks.lastOrNull()?.finishedAt != null }
         val mark = session.frames.value.commandMarks.last()
-        assertEquals(146, mark.exitCode)
+        assertEquals(suspendedExitCode, mark.exitCode)
         assertEquals(TerminalCommandOutcome.STOPPED, mark.outcome)
     }
 
@@ -508,10 +508,15 @@ class ShellIntegrationTest {
         val session = start(fish!!, emptyHome(), directory)
         await("the first prompt") { session.workingDirectory.value != null }
 
-        session.typeAtThePrompt("set -q XDG_DATA_DIRS; and echo is-set; or echo is-unset\r")
+        session.typeAtThePrompt("echo \"dirs=[\$XDG_DATA_DIRS]\"\r")
 
-        await("the output") { "is-unset" in session.screen() }
-        assertTrue("is-set" !in session.screen().replace("is-set; or", ""), session.screen())
+        // What a fish that KaTTY did not start has: none, unless the system's own files give it some (the snapd of Ubuntu does, in a
+        // vendor_conf.d of its own).
+        val plain = ProcessBuilder(fish, "-c", "echo \"dirs=[\$XDG_DATA_DIRS]\"").apply {
+            environment().remove("XDG_DATA_DIRS")
+        }.start().inputStream.bufferedReader().readText().trim()
+        await("the output") { session.screen().lines().any { it.startsWith("dirs=[") } }
+        assertEquals(plain, session.screen().lines().first { it.startsWith("dirs=[") }.trim(), session.screen())
     }
 
     @Test

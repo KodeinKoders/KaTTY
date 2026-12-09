@@ -1,5 +1,6 @@
 package app.katty.terminal.platform
 
+import app.katty.terminal.platform.linux.LinuxTerminalPlatform
 import app.katty.terminal.platform.macos.MacosTerminalPlatform
 import com.pty4j.PtyProcessBuilder
 import org.junit.Assume.assumeTrue
@@ -16,6 +17,15 @@ class TerminalPlatformTest {
     fun macOSHasItsOwn() {
         assumeTrue(System.getProperty("os.name").startsWith("Mac"))
         assertSame(MacosTerminalPlatform, terminalPlatform)
+    }
+
+    @Test
+    fun linuxHasItsOwn() {
+        assumeTrue(System.getProperty("os.name").startsWith("Linux"))
+        assertSame(LinuxTerminalPlatform, terminalPlatform)
+        // gethostname, which the shell integration's directories are compared with: what `uname -n` says.
+        val uname = ProcessBuilder("uname", "-n").start().inputStream.bufferedReader().readText().trim()
+        assertEquals(uname, terminalPlatform.hostName())
     }
 
     @Test

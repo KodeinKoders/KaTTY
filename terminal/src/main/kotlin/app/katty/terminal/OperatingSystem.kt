@@ -9,11 +9,29 @@ import java.nio.file.Path
 /** Whether the terminal runs on Windows, where what differs only by a value (a path, a shell, a signal) differs. */
 internal val isWindows: Boolean = System.getProperty("os.name").orEmpty().startsWith("Windows")
 
+/** Whether the terminal runs on Linux, where what differs only by a value (a signal, a locale) differs from macOS. */
+internal val isLinux: Boolean = System.getProperty("os.name").orEmpty().startsWith("Linux")
+
 /**
- * The shell that a terminal runs when it is given no command: the user's login shell (`$SHELL -l`, zsh when it is not set) on a Unix system, and
- * PowerShell on Windows, PowerShell 7 (`pwsh`) when it is on the `PATH`, else the Windows PowerShell that every Windows has.
+ * The shell that a terminal runs when it is given no command: the user's login shell (`$SHELL -l`) on a Unix system, and PowerShell on Windows,
+ * PowerShell 7 (`pwsh`) when it is on the `PATH`, else the Windows PowerShell that every Windows has.
  */
-public fun defaultShell(): List<String> = if (isWindows) windowsShell() else listOf(System.getenv("SHELL") ?: "/bin/zsh", "-l")
+public fun defaultShell(): List<String> = if (isWindows) windowsShell() else listOf(userShell(), "-l")
+
+/**
+ * The user's shell on a Unix system: `$SHELL`, else the one of the user's entry in `/etc/passwd` on Linux (a session that set no `SHELL`), else
+ * zsh, the shell of macOS, or `/bin/sh` on Linux, which every distribution has and few have zsh.
+ */
+public fun userShell(): String = System.getenv("SHELL")?.takeIf { it.isNotEmpty() }
+    ?: if (isLinux) passwdShell(System.getProperty("user.name").orEmpty(), Path.of("/etc/passwd")) ?: "/bin/sh" else "/bin/zsh"
+
+/** The shell of [user] in the `passwd` file [file] (`name:password:uid:gid:gecos:home:shell`), `null` when it has none. */
+internal fun passwdShell(user: String, file: Path): String? = try {
+    Files.readAllLines(file).asSequence().map { it.split(':') }
+        .firstOrNull { it.size >= 7 && it[0] == user }?.get(6)?.takeIf { it.startsWith("/") }
+} catch (e: java.io.IOException) {
+    null
+}
 
 private fun windowsShell(): List<String> {
     val pwsh = System.getenv("PATH").orEmpty().split(File.pathSeparatorChar).filter { it.isNotBlank() }
