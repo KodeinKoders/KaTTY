@@ -9,8 +9,11 @@ class SystemFontsTest {
 
     @Test
     fun listsTheMonospacedFamiliesOfTheSystem() {
-        // Every Mac has at least one of these.
-        assertTrue(families.any { it in setOf("Menlo", "Monaco", "Courier New", "Courier") }, "Families: $families")
+        // Every Mac has at least one of these, Windows has Consolas and Courier New, and a Linux desktop DejaVu Sans Mono or Liberation Mono.
+        val common = setOf("Menlo", "Monaco", "Courier New", "Courier", "Consolas", "DejaVu Sans Mono", "Liberation Mono")
+        assertTrue(families.any { it in common }, "Families: $families")
+        // A font that has none of the letters is not one.
+        assertTrue(families.none { it.startsWith("Noto Sans ") && !it.startsWith("Noto Sans Mono") }, "Families: $families")
     }
 
     @Test

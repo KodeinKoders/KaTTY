@@ -17,8 +17,11 @@ object SystemFonts {
         try {
             return GraphicsEnvironment.getLocalGraphicsEnvironment().availableFontFamilyNames
                 .filter { name ->
-                    // Not the fonts that macOS keeps for itself, which start with a dot, and not the ones that draw no text.
-                    !name.startsWith(".") && isMonospaced(graphics.getFontMetrics(Font(name, Font.PLAIN, 16)))
+                    // Not the fonts that macOS keeps for itself, which start with a dot, and not the ones that draw no text. A font that has
+                    // none of the sample's characters (the many Noto fonts of other scripts of Linux) draws each as the same missing glyph, which
+                    // looks monospaced.
+                    val font = Font(name, Font.PLAIN, 16)
+                    !name.startsWith(".") && font.canDisplayUpTo(SAMPLE.joinToString("")) == -1 && isMonospaced(graphics.getFontMetrics(font))
                 }
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
         } finally {
