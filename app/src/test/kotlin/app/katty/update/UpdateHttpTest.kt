@@ -151,7 +151,7 @@ class UpdateHttpTest {
             }.apply { isDaemon = true }.start()
         }
 
-        private fun tunnel(client: Socket) = client.use {
+        private fun tunnel(client: Socket): Unit = client.use {
             val input = client.getInputStream()
             val head = StringBuilder()
             while (!head.endsWith("\r\n\r\n")) {
