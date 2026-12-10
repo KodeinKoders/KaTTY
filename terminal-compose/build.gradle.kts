@@ -65,8 +65,6 @@ dependencies {
 
     implementation(libs.slf4j.api)
 
-    testImplementation(compose.desktop.currentOs)
-
     // sh(), which starts a script with TestProgram on Windows.
     testImplementation(testFixtures(projects.terminal))
     testImplementation(libs.kotlin.test.junit)

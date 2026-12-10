@@ -77,11 +77,9 @@ dependencies {
     implementation(projects.terminalCompose)
     implementation(projects.terminalThemes)
 
-    // Jewel has its own components: the Material ones are not wanted.
-    implementation(compose.desktop.currentOs) { exclude(group = "org.jetbrains.compose.material") }
-
     implementation(libs.compose.foundation)
     implementation(libs.compose.runtime)
+    implementation(libs.compose.ui)
 
     // The desktop of Linux is asked through D-Bus (the portals of freedesktop): the appearance, for the theme that follows the system. The transport
     // is the JDK's own Unix domain sockets, with no native library.
