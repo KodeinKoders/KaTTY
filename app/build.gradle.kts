@@ -682,7 +682,7 @@ val notOnWindows = mapOf(
 )
 
 val notOnLinux = mapOf(
-    // The updates of macOS: Linux will have its own.
+    // The updates of macOS: Linux has its own (LinuxUpdateTest, LinuxInstallTest).
     "app.katty.update.BundleSwapTest" to "macOS's renamex_np on bundles",
     "app.katty.update.ManagedPreferencesTest" to "the managed preferences of macOS (CFPreferences, defaults)",
     "app.katty.update.RunningBundleTest" to "the paths of a bundle of macOS",
