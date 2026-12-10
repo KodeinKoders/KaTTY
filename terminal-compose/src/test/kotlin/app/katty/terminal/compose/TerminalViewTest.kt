@@ -358,7 +358,7 @@ class TerminalViewTest {
     fun aSystemFontHasItsRealBoldAndItalicFaces() {
         val font = TerminalFont.system("Menlo") ?: return
         val styles = font.faces.map { it.fontStyle }
-        assertTrue(styles.any { it.weight >= 600 }, "A bold face: $styles")
+        assertTrue(styles.any { it.weight.value >= 600 }, "A bold face: $styles")
         assertTrue(styles.any { it.slant != org.jetbrains.skia.FontSlant.UPRIGHT }, "An italic face: $styles")
 
         val frame = frame(30, listOf(row(30, *text("WWWW"), *text("WWWW", style = TerminalStyle(bold = true)))))

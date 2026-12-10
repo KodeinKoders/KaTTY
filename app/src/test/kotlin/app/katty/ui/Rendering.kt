@@ -50,6 +50,9 @@ fun render(
         KattyTheme(dark, reducedMotion, content)
     }
     try {
+        // Twice, as a window draws frame after frame: since Compose 1.13 a popup is drawn from the frame after the one it is composed in, so the
+        // first frame of a scene does not have it.
+        scene.render(nanos)
         val image = scene.render(nanos)
         File("build/renders").apply { mkdirs() }.resolve("$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
         return Rendered(image)
