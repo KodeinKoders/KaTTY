@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -70,7 +71,7 @@ import app.katty.core.initialsOf
 import app.katty.core.strip
 import app.katty.core.EnvironmentFilter
 import app.katty.core.environmentBadge
-import app.katty.core.shownProjects
+import app.katty.core.shownSections
 import app.katty.core.shownWorkspaces
 import app.katty.ui.EnvironmentPill
 import app.katty.core.urgent
@@ -118,21 +119,26 @@ fun Rail(
         ) {
             val filter = state.settings.environmentFilter
             if (environments != null) {
+                ProjectOrderButton(state, environments, { order -> store.updateSettings { it.copy(projectOrder = order) } })
                 EnvironmentFilterButton(state, environments, { change -> store.updateSettings { it.copy(environmentFilter = change) } })
             }
-            // A project is dropped where the one that is at that place of the list is, which is not the same place when others are hidden.
-            val shown = state.shownProjects(filter)
-            val projects = rememberReorderState(shown.map { it.id }) { id, index ->
-                store.moveProject(id, shown.getOrNull(index)?.let { target -> state.projects.indexOfFirst { it.id == target.id } } ?: index)
-            }
-            for (project in shown) {
-                Box(Modifier.reorderItem(projects, project.id)) {
-                    RailTile(project, project.id == state.selection.project, states.urgent(project), Modifier.reorderHandle(projects, project.id)) {
-                        store.selectProject(project.id)
-                        open = if (open == project.id) null else project.id
-                    }
-                    if (open == project.id) {
-                        Flyout(project, state, store, states, gits, environments, filter, onDismiss = { open = null })
+            for (section in state.shownSections(filter)) key(section.environment) {
+                // A bar in the color of the environment before each group: there is no room for its name.
+                if (section.titled) EnvironmentGroupRailSeparator(section)
+                val shown = section.projects
+                // A project is dropped where the one that is at that place of the list is, which is not the same place when others are hidden.
+                val projects = rememberReorderState(shown.map { it.id }) { id, index ->
+                    store.moveProject(id, shown.getOrNull(index)?.let { target -> state.projects.indexOfFirst { it.id == target.id } } ?: index)
+                }
+                for (project in shown) {
+                    Box(Modifier.reorderItem(projects, project.id)) {
+                        RailTile(project, project.id == state.selection.project, states.urgent(project), Modifier.reorderHandle(projects, project.id)) {
+                            store.selectProject(project.id)
+                            open = if (open == project.id) null else project.id
+                        }
+                        if (open == project.id) {
+                            Flyout(project, state, store, states, gits, environments, filter, onDismiss = { open = null })
+                        }
                     }
                 }
             }

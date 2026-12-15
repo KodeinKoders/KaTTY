@@ -62,18 +62,19 @@ public fun KattyState.environmentNames(available: Set<String>): Set<String> =
 public fun Project.shownWorkspaces(filter: EnvironmentFilter): List<Workspace> = workspaces.filter { filter.shows(it) }
 
 /**
- * The projects that have a workspace that the [filter] shows, in their order: the ones that the lists of projects and the board list. A project
+ * The projects that have a workspace that the [filter] shows, in their order (see [displayedProjects]): the ones that the lists of projects and the board list. A project
  * that has none is shown by its own environment.
  */
 public fun KattyState.shownProjects(filter: EnvironmentFilter): List<Project> =
-    projects.filter { project -> if (project.workspaces.isEmpty()) filter.shows(project.environment) else project.workspaces.any { filter.shows(it) } }
+    displayedProjects.filter { project -> if (project.workspaces.isEmpty()) filter.shows(project.environment) else project.workspaces.any { filter.shows(it) } }
 
 /**
  * The workspace that the [filter] shows that is nearest to [from] (the selected one by default) in the order that the sidebar lists them, the projects
- * in their order with their workspaces: the one that is after it when two are as near. `from` itself when it is shown, `null` when none is.
+ * in their order (see [displayedProjects]) with their workspaces: the one that is after it when two are as near. `from` itself when it is shown, `null`
+ * when none is.
  */
 public fun KattyState.nearestShownWorkspace(filter: EnvironmentFilter, from: WorkspaceId? = selection.workspace): WorkspaceId? {
-    val all = projects.flatMap { it.workspaces }
+    val all = displayedProjects.flatMap { it.workspaces }
     val origin = all.indexOfFirst { it.id == from }
     val shown = all.indices.filter { filter.shows(all[it]) }
     if (shown.isEmpty()) return null

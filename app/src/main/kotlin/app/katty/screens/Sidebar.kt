@@ -61,7 +61,7 @@ import app.katty.core.strip
 import app.katty.core.EnvironmentBadge
 import app.katty.core.EnvironmentFilter
 import app.katty.core.environmentBadge
-import app.katty.core.shownProjects
+import app.katty.core.shownSections
 import app.katty.core.shownWorkspaces
 import app.katty.ui.EnvironmentPill
 import androidx.compose.runtime.LaunchedEffect
@@ -136,6 +136,7 @@ fun Sidebar(
             KattyIconButton(KattyIcons.ChevronsDown, "Open all projects", { store.setAllProjectsOpen(true) })
             KattyIconButton(KattyIcons.ChevronsUp, "Close all projects", { store.setAllProjectsOpen(false) })
             if (environments != null) {
+                ProjectOrderButton(state, environments.available, { order -> store.updateSettings { it.copy(projectOrder = order) } })
                 EnvironmentFilterButton(state, environments.available, { filter -> store.updateSettings { it.copy(environmentFilter = filter) } })
             }
             AddProjectMenuHost(onAddProject, onOpenRecent) {
@@ -145,101 +146,106 @@ fun Sidebar(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             // The projects are dragged by their row, and the workspaces of the open one by theirs, each among its own.
             val filter = state.settings.environmentFilter
-            // What the environment filter leaves.
-            val shown = state.shownProjects(filter)
+            // What the environment filter leaves, in the sections that the order of the projects makes.
+            val sections = state.shownSections(filter)
             environments?.let { state.emptyListMessage(it.available) }?.let { message ->
                 EnvironmentFilterEmpty(message, { store.updateSettings { it.copy(environmentFilter = EnvironmentFilter.NONE) } }, Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
             }
-            // A project is dropped where the one that is at that place of the list is, which is not the same place when others are hidden.
-            val projects = rememberReorderState(shown.map { it.id }) { id, index ->
-                store.moveProject(id, shown.getOrNull(index)?.let { target -> state.projects.indexOfFirst { it.id == target.id } } ?: index)
-            }
-            for (project in shown) key(project.id) {
-                Column(Modifier.reorderItem(projects, project.id), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val selected = project.id == state.selection.project
-                    val open = project.open
-                    ProjectRow(
-                        drag = Modifier.reorderHandle(projects, project.id, enabled = renamingProject != project.id),
-                        project = project,
-                        selected = selected,
-                        open = open,
-                        counts = states.counts(project, filter),
-                        renaming = renamingProject == project.id,
-                        onToggle = { store.setProjectOpen(project.id, !open) },
-                        // A click opens a closed project, and selects it; on one that is open it closes it. The arrow does the same without selecting.
-                        onSelect = {
-                            if (open) {
-                                store.setProjectOpen(project.id, false)
-                            } else {
-                                store.setProjectOpen(project.id, true)
-                                store.selectProject(project.id)
-                            }
-                        },
-                        onRename = { onRenamingProject(project.id) },
-                        onRenamed = { name ->
-                            onRenamingProject(null)
-                            if (!name.isNullOrBlank()) store.renameProject(project.id, name)
-                        },
-                        onNewWorkspace = { onRenamingWorkspace(store.addWorkspace(project.id)) },
-                        onRemove = { onRemoveProject(project.id) },
-                        onReveal = { onReveal(project.id) },
-                        ides = ides,
-                        onOpenIn = { onOpenIn(project.id, it) },
-                        environment = environments?.menuOf(project),
-                        badge = environments?.let { project.environmentBadge(it.available) },
-                        onMenu = { environments?.onMenu?.invoke() },
-                    )
-                    if (open) {
-                        Text(
-                            project.directory.abbreviatedHome(),
-                            Modifier.padding(start = 36.dp, end = 10.dp, bottom = 2.dp),
-                            color = colors.muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            for (section in sections) key(section.environment) {
+                if (section.titled) EnvironmentGroupHeader(section, environments?.available.orEmpty())
+                val shown = section.projects
+                // A project is dropped where the one that is at that place of the list is, which is not the same place when others are hidden.
+                val projects = rememberReorderState(shown.map { it.id }) { id, index ->
+                    store.moveProject(id, shown.getOrNull(index)?.let { target -> state.projects.indexOfFirst { it.id == target.id } } ?: index)
+                }
+                for (project in shown) key(project.id) {
+                    Column(Modifier.reorderItem(projects, project.id), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val selected = project.id == state.selection.project
+                        val open = project.open
+                        ProjectRow(
+                            drag = Modifier.reorderHandle(projects, project.id, enabled = renamingProject != project.id),
+                            project = project,
+                            selected = selected,
+                            open = open,
+                            counts = states.counts(project, filter),
+                            renaming = renamingProject == project.id,
+                            onToggle = { store.setProjectOpen(project.id, !open) },
+                            // A click opens a closed project, and selects it; on one that is open it closes it. The arrow does the same without selecting.
+                            onSelect = {
+                                if (open) {
+                                    store.setProjectOpen(project.id, false)
+                                } else {
+                                    store.setProjectOpen(project.id, true)
+                                    store.selectProject(project.id)
+                                }
+                            },
+                            onRename = { onRenamingProject(project.id) },
+                            onRenamed = { name ->
+                                onRenamingProject(null)
+                                if (!name.isNullOrBlank()) store.renameProject(project.id, name)
+                            },
+                            onNewWorkspace = { onRenamingWorkspace(store.addWorkspace(project.id)) },
+                            onRemove = { onRemoveProject(project.id) },
+                            onReveal = { onReveal(project.id) },
+                            ides = ides,
+                            onOpenIn = { onOpenIn(project.id, it) },
+                            environment = environments?.menuOf(project),
+                            // The header of the group says its environment, which the pill of its projects would say again.
+                        badge = environments?.takeUnless { section.titled }?.let { project.environmentBadge(it.available) },
+                            onMenu = { environments?.onMenu?.invoke() },
                         )
-                        val visible = project.shownWorkspaces(filter)
-                        val workspaces = rememberReorderState(visible.map { it.id }) { id, index ->
-                            store.moveWorkspace(id, visible.getOrNull(index)?.let { target -> project.workspaces.indexOfFirst { it.id == target.id } } ?: index)
-                        }
-                        for (workspace in visible) {
-                            WorkspaceRow(
-                                modifier = Modifier.reorderItem(workspaces, workspace.id),
-                                drag = Modifier.reorderHandle(workspaces, workspace.id, enabled = renamingWorkspace != workspace.id),
-                                workspace = workspace,
-                                selected = workspace.id == state.selection.workspace,
-                                strip = states.strip(workspace),
-                                git = workspace.sharedGit(gits),
-                                renaming = renamingWorkspace == workspace.id,
-                                onSelect = { store.selectWorkspace(workspace.id) },
-                                onRename = { onRenamingWorkspace(workspace.id) },
-                                onRenamed = { name ->
-                                    onRenamingWorkspace(null)
-                                    if (!name.isNullOrBlank()) store.renameWorkspace(workspace.id, name)
-                                },
-                                onClose = { onCloseWorkspace(workspace.id) },
-                                onDefaultIde = onWorkspaceIde?.let { choose -> { choose(workspace.id) } },
-                                onRun = onRunWorkspace?.let { run -> { run(workspace.id) } },
-                                environment = environments?.menuOf(workspace),
-                                badge = environments?.let { workspace.environmentBadge(project, it.available) },
-                                projectEnvironment = project.environment,
-                                onUseProjectEnvironment = environments?.let { controls -> { controls.useProjectEnvironment(workspace.id) } },
-                                onMenu = { environments?.onMenu?.invoke() },
+                        if (open) {
+                            Text(
+                                project.directory.abbreviatedHome(),
+                                Modifier.padding(start = 36.dp, end = 10.dp, bottom = 2.dp),
+                                color = colors.muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
-                        }
-                        ShortcutTooltip("New workspace", AppShortcut.NEW_WORKSPACE.label) {
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 30.dp).padding(start = 22.dp).clip(RoundedCornerShape(5.dp)).hoverHighlight()
-                                    .clickable(role = Role.Button) {
-                                        onRenamingWorkspace(store.addWorkspace(project.id))
-                                    }
-                                    .padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(KattyIcons.Plus, colors.muted, size = 14.dp)
-                                Text("New workspace", color = colors.muted)
+                            val visible = project.shownWorkspaces(filter)
+                            val workspaces = rememberReorderState(visible.map { it.id }) { id, index ->
+                                store.moveWorkspace(id, visible.getOrNull(index)?.let { target -> project.workspaces.indexOfFirst { it.id == target.id } } ?: index)
                             }
+                            for (workspace in visible) {
+                                WorkspaceRow(
+                                    modifier = Modifier.reorderItem(workspaces, workspace.id),
+                                    drag = Modifier.reorderHandle(workspaces, workspace.id, enabled = renamingWorkspace != workspace.id),
+                                    workspace = workspace,
+                                    selected = workspace.id == state.selection.workspace,
+                                    strip = states.strip(workspace),
+                                    git = workspace.sharedGit(gits),
+                                    renaming = renamingWorkspace == workspace.id,
+                                    onSelect = { store.selectWorkspace(workspace.id) },
+                                    onRename = { onRenamingWorkspace(workspace.id) },
+                                    onRenamed = { name ->
+                                        onRenamingWorkspace(null)
+                                        if (!name.isNullOrBlank()) store.renameWorkspace(workspace.id, name)
+                                    },
+                                    onClose = { onCloseWorkspace(workspace.id) },
+                                    onDefaultIde = onWorkspaceIde?.let { choose -> { choose(workspace.id) } },
+                                    onRun = onRunWorkspace?.let { run -> { run(workspace.id) } },
+                                    environment = environments?.menuOf(workspace),
+                                    badge = environments?.let { workspace.environmentBadge(project, it.available) },
+                                    projectEnvironment = project.environment,
+                                    onUseProjectEnvironment = environments?.let { controls -> { controls.useProjectEnvironment(workspace.id) } },
+                                    onMenu = { environments?.onMenu?.invoke() },
+                                )
+                            }
+                            ShortcutTooltip("New workspace", AppShortcut.NEW_WORKSPACE.label) {
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 30.dp).padding(start = 22.dp).clip(RoundedCornerShape(5.dp)).hoverHighlight()
+                                        .clickable(role = Role.Button) {
+                                            onRenamingWorkspace(store.addWorkspace(project.id))
+                                        }
+                                        .padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(KattyIcons.Plus, colors.muted, size = 14.dp)
+                                    Text("New workspace", color = colors.muted)
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
                         }
-                        Spacer(Modifier.height(6.dp))
                     }
                 }
             }

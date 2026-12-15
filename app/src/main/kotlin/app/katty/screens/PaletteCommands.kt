@@ -3,6 +3,9 @@ package app.katty.screens
 import app.katty.AppShortcut
 import app.katty.SplitLabels
 import app.katty.TerminalKeys
+import app.katty.core.ProjectOrder
+import app.katty.core.displayedProjects
+import app.katty.core.moveIndex
 import app.katty.core.shownProjects
 import app.katty.core.shownWorkspaces
 import app.katty.core.Direction
@@ -131,6 +134,7 @@ class PaletteHandlers(
     /** Opens the choice of the IDE of the selected workspace, which opens the files whose paths are clicked; `null` when there is nothing to choose. */
     val workspaceIde: (() -> Unit)? = null,
     val moveProject: (Int) -> Unit = {},
+    val toggleProjectOrder: () -> Unit = {},
     /** Moves the selected workspace one place up or down in its project: -1 or 1. */
     val moveWorkspace: (Int) -> Unit = {},
     /** Moves the selected terminal to another workspace of its project. */
@@ -268,7 +272,7 @@ fun paletteCommands(
             handlers.selectProject(project.id)
         }
     }
-    for (project in state.projects) for (workspace in project.shownWorkspaces(filter)) {
+    for (project in state.displayedProjects) for (workspace in project.shownWorkspaces(filter)) {
         add(PaletteEntry("workspace:${workspace.id.value}", PaletteGroup.WORKSPACES, workspace.name, project.name)) { handlers.openWorkspace(workspace.id) }
     }
     for (location in state.allTerminals().filter { filter.shows(it.workspace) }) {
@@ -289,15 +293,19 @@ fun paletteCommands(
     command("open-recent", "Open recent project…", AppShortcut.OPEN_RECENT.label, handlers.openRecent)
     handlers.reopenClosed?.let { command("reopen-closed", handlers.reopenLabel, AppShortcut.REOPEN_CLOSED.label, it) }
     if (state.allTerminals().isNotEmpty()) command("search-all", "Search in all terminals…", AppShortcut.SEARCH_ALL.label, handlers.searchAll)
+    // As the button of the sidebar: nothing to group when no environment exists, unless the order was left grouped.
+    if (handlers.environments.isNotEmpty() || state.settings.projectOrder != ProjectOrder.MANUAL) {
+        command("project-order", if (state.settings.projectOrder == ProjectOrder.MANUAL) "Group projects by environment" else "Order projects manually", action = handlers.toggleProjectOrder)
+    }
     if (state.selection.project != null) command("new-workspace", "New workspace", AppShortcut.NEW_WORKSPACE.label, handlers.newWorkspace)
     state.selectedProject?.let { project ->
-        val index = state.projects.indexOf(project)
         command("rename-project", "Rename project", action = handlers.renameProject)
         command("reveal-project", "Reveal project in the file manager", action = handlers.revealProject)
         val what = if (handlers.worktree != null) "worktree" else "project"
         for (ide in handlers.ides) command("open-in-${ide.name.lowercase()}", "Open $what in ${ide.displayName}") { handlers.openProjectIn(ide) }
-        if (index > 0) command("project-up", "Move project up") { handlers.moveProject(-1) }
-        if (index < state.projects.lastIndex) command("project-down", "Move project down") { handlers.moveProject(1) }
+        // Grouped by environment, a project moves among the ones of its group, and stops at its ends.
+        if (state.moveIndex(project.id, -1) != null) command("project-up", "Move project up") { handlers.moveProject(-1) }
+        if (state.moveIndex(project.id, 1) != null) command("project-down", "Move project down") { handlers.moveProject(1) }
         command("remove-project", "Remove project…", AppShortcut.REMOVE_PROJECT.label, handlers.removeProject)
         // One command for each environment that it does not have: "Project environment: sunday".
         for (name in listOf<String?>(null) + handlers.environments.sorted()) {

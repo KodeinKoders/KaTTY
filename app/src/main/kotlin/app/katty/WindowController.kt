@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.katty.core.AgentState
+import app.katty.core.moveIndex
 import app.katty.core.AttentionItem
 import app.katty.core.CloseDecision
 import app.katty.core.ClosedItem
@@ -57,6 +58,7 @@ import app.katty.core.splitToNudge
 import app.katty.core.terminalIdentity
 import app.katty.core.terminals
 import app.katty.screens.PaletteHandlers
+import app.katty.screens.toggled
 import app.katty.screens.RunCommandState
 import app.katty.screens.SettingsPage
 import app.katty.screens.splitVisually
@@ -1367,9 +1369,10 @@ internal class WindowController(
         workspaceIde = if (installedIdes.isEmpty()) null else ({ state.selection.workspace?.let { editingWorkspaceIde = it } }),
         openProjectIn = { ide -> if (worktree != null) openIn(worktree, ide) else state.selection.project?.let { openProjectIn(it, ide) } },
         moveProject = { delta ->
-            val projects = state.projects
-            moveSelected(delta, projects.map { it.id }, state.selection.project) { from, to -> store.moveProject(projects[from].id, to) }
+            // Among the projects that it can move among: the ones of its group when they are grouped by environment.
+            state.selection.project?.let { id -> state.moveIndex(id, delta)?.let { to -> store.moveProject(id, to) } }
         },
+        toggleProjectOrder = { store.updateSettings { it.copy(projectOrder = it.projectOrder.toggled()) } },
         moveWorkspace = { delta ->
             val workspaces = state.selectedProject?.workspaces.orEmpty()
             moveSelected(delta, workspaces.map { it.id }, state.selection.workspace) { from, to -> store.moveWorkspace(workspaces[from].id, to) }

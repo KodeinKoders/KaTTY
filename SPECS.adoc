@@ -200,6 +200,7 @@ A folder that already is a project is selected instead.
 | Reorder projects
 | By dragging a project (its row in the sidebar, its tile in the rail, its tab in the vertical layout) to another place among the projects; the order is kept.
 The selection does not change, and a click that does not move is a click.
+Grouped by environment (see <<environment-order>>), a project is dragged among the projects of its group only.
 
 | Rename a project
 | A blank name is refused; the name is trimmed.
@@ -832,7 +833,26 @@ The shells of a workspace that is hidden go on running, and what an agent in it 
 * A project or a workspace that is made (a new workspace, a project that is added or opened again from the recent ones) shows its environment again when it was hidden, since it is made to be seen.
 Dragging a project or a workspace to another place of a list that is filtered puts it where the one at that place is.
 
+[#environment-order]
+=== Order of the projects
+
+* The projects are listed in the order that the user gave them (by dragging), or grouped by environment.
+The choice is the "Order of the projects" button, a menu with "Manual" and "By environment" (the one in use is checked), next to the button of the filter wherever it is, and it has the same conditions: there is none when no environment exists and no project or workspace has one, unless the order was left grouped, so that it can be undone.
+It is kept with the settings for the next launch, and it is the same for the main window and the board window.
+* Grouped, the projects are in groups by their own environment (the one that their new workspaces are given), never by the one of their workspaces: a project is listed once, and a workspace that has another environment keeps its badge.
+** The groups are in the alphabetical order of the names of the environments (a case does not set two names apart: the name itself breaks the tie), with Standard (no environment) last.
+** The projects of a group are in the order that the user gave them, which is not touched: going back to "Manual" lists them as they were.
+** The sidebar has a header for each group: the badge of its environment (red when no file has it, muted for Standard) and a line.
+The vertical layout has a separator with the badge before each group in its tabs, and the rail a bar in the color of the environment before each group of its tiles.
+A group that the environment filter leaves empty has no header.
+** The badge of a project is not drawn in the sidebar and the tabs, since its group says it.
+* What goes through the projects "in the order of the sidebar" follows the order that is listed: the next and the previous workspace and project, ⌘⌥1…9, the next terminal that needs the user (⌘⇧J), the palette, the search in all the terminals, the projects of the board, and the workspace that the selection goes to when the filter hides the one that was selected.
+* Grouped, a project moves among the projects of its group only, and never changes its environment by being moved: dragging it, and "Move project up" and "Move project down" of the palette (which are not there at the ends of a group).
+It takes the place, in the order that the user gave, of the project that it is dropped on.
+
 === Palette
+
+"Group projects by environment" and "Order projects manually", for the other order than the one in use, when the button is there.
 
 "Project environment: name" and "Workspace environment: name" for each environment that the selected project or workspace does not have, and "None".
 

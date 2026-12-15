@@ -168,6 +168,8 @@ public enum class MainView {
  * @param environmentFolders The environments of the folders that projects are added under, which win over [defaultEnvironment] (see
  * [environmentForProject]).
  * @param environmentFilter Which environments the lists of projects and the board show (see [EnvironmentFilter]). It is kept for the next launch.
+ * @param projectOrder How the lists of projects are ordered (see [ProjectOrder]): the order that the user gave them, or grouped by environment. It is kept
+ * for the next launch.
  * @param updateCheck How often the application looks for a new version of itself (see [UpdatePolicy]: an organization may impose it).
  * @param updateAction What it does with one that it finds.
  * @param shell The shell that the terminals start (see [resolveShell]): `null` for the default one (the login shell, or PowerShell on Windows), the
@@ -217,6 +219,7 @@ public data class Settings(
     val environmentColors: Map<String, String> = emptyMap(),
     val environmentFolders: List<EnvironmentFolder> = emptyList(),
     val environmentFilter: EnvironmentFilter = EnvironmentFilter.NONE,
+    val projectOrder: ProjectOrder = ProjectOrder.MANUAL,
     val updateCheck: UpdateCheck = UpdateCheck.DAILY,
     val updateAction: UpdateAction = UpdateAction.INSTALL_ON_QUIT,
     val shell: String? = null,
@@ -335,28 +338,29 @@ public data class KattyState(
         return null
     }
 
-    /** Every terminal, with where it is. */
+    /** Every terminal, with where it is, in the order that the sidebar lists them (see [displayedProjects]). */
     public fun allTerminals(): List<Location> =
-        projects.flatMap { project -> project.workspaces.flatMap { workspace -> workspace.layout.terminals().map { Location(project, workspace, it) } } }
+        displayedProjects.flatMap { project -> project.workspaces.flatMap { workspace -> workspace.layout.terminals().map { Location(project, workspace, it) } } }
 
     /**
      * The workspace that is [delta] places after the selected one (before it for a negative [delta]), in the order that the sidebar, the rail and
-     * the tabs list them: the projects in their order, each with its workspaces. It goes from a project to the next, and wraps around at the ends.
+     * the tabs list them: the projects in their order (see [displayedProjects]), each with its workspaces. It goes from a project to the next, and wraps around at the ends.
      * When the selected project has no workspace, it is the first of the next project (the last of the previous one for a negative [delta]).
      * `null` when there is no workspace at all.
      */
     public fun workspaceStep(delta: Int): WorkspaceId? {
         // The workspaces that the environment filter hides are not stepped to.
         val filter = settings.environmentFilter
-        val all = projects.flatMap { it.shownWorkspaces(filter) }
+        val listed = displayedProjects
+        val all = listed.flatMap { it.shownWorkspaces(filter) }
         if (all.isEmpty()) return null
         val current = all.indexOfFirst { it.id == selection.workspace }
         if (current >= 0) return all[Math.floorMod(current + delta, all.size)].id
-        val project = projects.indexOfFirst { it.id == selection.project }
+        val project = listed.indexOfFirst { it.id == selection.project }
         return when {
-            delta >= 0 -> projects.drop(project + 1).flatMap { it.shownWorkspaces(filter) }.firstOrNull() ?: all.first()
+            delta >= 0 -> listed.drop(project + 1).flatMap { it.shownWorkspaces(filter) }.firstOrNull() ?: all.first()
             project < 0 -> all.last()
-            else -> projects.take(project).flatMap { it.shownWorkspaces(filter) }.lastOrNull() ?: all.last()
+            else -> listed.take(project).flatMap { it.shownWorkspaces(filter) }.lastOrNull() ?: all.last()
         }.id
     }
 

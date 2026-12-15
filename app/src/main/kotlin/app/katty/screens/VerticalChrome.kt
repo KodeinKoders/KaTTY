@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,7 +63,7 @@ import app.katty.core.strip
 import app.katty.core.EnvironmentBadge
 import app.katty.core.EnvironmentFilter
 import app.katty.core.environmentBadge
-import app.katty.core.shownProjects
+import app.katty.core.shownSections
 import app.katty.core.shownWorkspaces
 import app.katty.ui.EnvironmentPill
 import androidx.compose.runtime.LaunchedEffect
@@ -108,36 +109,41 @@ fun ProjectTabs(
     Row(modifier.fillMaxWidth().heightIn(min = TAB_BAR_HEIGHT).background(colors.side).border(1.dp, colors.line), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
             val filter = state.settings.environmentFilter
-            // A project is dropped where the one that is at that place of the list is, which is not the same place when others are hidden.
-            val shown = state.shownProjects(filter)
-            val projects = rememberReorderState(shown.map { it.id }, horizontal = true) { id, index ->
-                store.moveProject(id, shown.getOrNull(index)?.let { target -> state.projects.indexOfFirst { it.id == target.id } } ?: index)
-            }
             environments?.let { state.emptyListMessage(it.available) }?.let { message ->
                 EnvironmentFilterEmpty(message, { store.updateSettings { it.copy(environmentFilter = EnvironmentFilter.NONE) } }, Modifier.padding(horizontal = 10.dp))
             }
-            for (project in shown) {
-                ProjectTab(
-                    Modifier.reorderItem(projects, project.id), Modifier.reorderHandle(projects, project.id, enabled = renamingProject != project.id),
-                    project, project.id == state.selection.project, states.counts(project, filter), renamingProject == project.id,
-                    onSelect = { store.selectProject(project.id) },
-                    onRename = { onRenamingProject(project.id) },
-                    onRenamed = { name ->
-                        onRenamingProject(null)
-                        if (!name.isNullOrBlank()) store.renameProject(project.id, name)
-                    },
-                    onNewWorkspace = { onNewWorkspace(project.id) },
-                    onRemove = { onRemoveProject(project.id) },
-                    onReveal = { onReveal(project.id) },
-                    ides = ides,
-                    onOpenIn = { onOpenIn(project.id, it) },
-                    environment = environments?.menuOf(project),
-                    badge = environments?.let { project.environmentBadge(it.available) },
-                    onMenu = { environments?.onMenu?.invoke() },
-                )
+            for (section in state.shownSections(filter)) key(section.environment) {
+                if (section.titled) EnvironmentGroupTabSeparator(section, environments?.available.orEmpty())
+                val shown = section.projects
+                // A project is dropped where the one that is at that place of the list is, which is not the same place when others are hidden.
+                val projects = rememberReorderState(shown.map { it.id }, horizontal = true) { id, index ->
+                    store.moveProject(id, shown.getOrNull(index)?.let { target -> state.projects.indexOfFirst { it.id == target.id } } ?: index)
+                }
+                for (project in shown) {
+                    ProjectTab(
+                        Modifier.reorderItem(projects, project.id), Modifier.reorderHandle(projects, project.id, enabled = renamingProject != project.id),
+                        project, project.id == state.selection.project, states.counts(project, filter), renamingProject == project.id,
+                        onSelect = { store.selectProject(project.id) },
+                        onRename = { onRenamingProject(project.id) },
+                        onRenamed = { name ->
+                            onRenamingProject(null)
+                            if (!name.isNullOrBlank()) store.renameProject(project.id, name)
+                        },
+                        onNewWorkspace = { onNewWorkspace(project.id) },
+                        onRemove = { onRemoveProject(project.id) },
+                        onReveal = { onReveal(project.id) },
+                        ides = ides,
+                        onOpenIn = { onOpenIn(project.id, it) },
+                        environment = environments?.menuOf(project),
+                        // The separator of the group says its environment, which the pill of its projects would say again.
+                        badge = environments?.takeUnless { section.titled }?.let { project.environmentBadge(it.available) },
+                        onMenu = { environments?.onMenu?.invoke() },
+                    )
+                }
             }
         }
         if (environments != null) {
+            ProjectOrderButton(state, environments.available, { order -> store.updateSettings { it.copy(projectOrder = order) } })
             EnvironmentFilterButton(state, environments.available, { change -> store.updateSettings { it.copy(environmentFilter = change) } })
         }
         AddProjectMenuHost(onAddProject, onOpenRecent) {
