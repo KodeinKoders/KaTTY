@@ -58,11 +58,13 @@ public object UsageParsers {
         } catch (e: Exception) {
             null
         } ?: return null
-        val line = Regex("^\\s*(Current [^:]+?):\\s*(\\d{1,3})% used(?:\\s*[·•-]\\s*resets\\s+(.+?))?\\s*$")
+        // What follows the percent is separated by dots and may say how far the window is (`· 3h 55m of 5h ·`, `· day 4 of 7 ·`): only the reset is read.
+        val line = Regex("^\\s*(Current [^:]+?):\\s*(\\d{1,3})% used\\b(.*)$")
+        val reset = Regex("[·•-]\\s*resets\\s+(.+?)\\s*$")
         val windows = text.lines().mapNotNull { raw ->
             val match = line.find(raw) ?: return@mapNotNull null
-            val (label, percent, reset) = match.destructured
-            UsageWindow(label.removePrefix("Current ").replaceFirstChar { it.uppercase() }, percent.toInt().coerceIn(0, 100), reset.takeIf { it.isNotEmpty() }?.let { parseReset(it, now) })
+            val (label, percent, rest) = match.destructured
+            UsageWindow(label.removePrefix("Current ").replaceFirstChar { it.uppercase() }, percent.toInt().coerceIn(0, 100), reset.find(rest)?.groupValues?.get(1)?.let { parseReset(it, now) })
         }
         return windows.takeIf { it.isNotEmpty() }?.let { UsageReading(Agent.CLAUDE, it) }
     }

@@ -907,6 +907,7 @@ The commands run in `~/Library/Application Support/KaTTY/usage`, not in a projec
 | Claude Code
 | `claude -p /usage --output-format json`, 30 s at most.
 The `result` of the JSON is text with a line per allowance: `Current session: 26% used · resets Oct 15 at 5:49am (Europe/Paris)`.
+What is between the percent and the reset, when there is something (`· 3h 55m of 5h ·`, `· day 4 of 7 ·`), is not read: only the reset is.
 The label is the line's name without "Current ".
 A reset without a date is the next time the clock says so; a date that is more than a day past is next year's.
 

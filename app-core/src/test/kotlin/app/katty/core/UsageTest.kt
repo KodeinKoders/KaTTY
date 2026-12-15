@@ -31,6 +31,20 @@ class UsageTest {
     }
 
     @Test
+    fun readsTheAllowancesThatSayHowFarTheWindowIsBetweenThePercentAndTheReset() {
+        // Claude Code now puts how far the window is between the percent and the reset (`3h 55m of 5h`, `day 4 of 7`), except on the line of a model.
+        val output = """{"result":"You are currently using your subscription to power your Claude Code usage\n\nCurrent session: 3% used · 3h 55m of 5h · resets Oct 15 at 5:49am (Europe/Paris)\nCurrent week (all models): 35% used · day 4 of 7 · resets Oct 16 at 10:59am (Europe/Paris)\nCurrent week (Fable): 49% used · resets Oct 16 at 10:59am (Europe/Paris)\n\nWhat's contributing to your usage?"}"""
+
+        val reading = UsageParsers.claude(output, now)!!
+
+        assertEquals(listOf("Session", "Week (all models)", "Week (Fable)"), reading.windows.map { it.label })
+        assertEquals(listOf(3, 35, 49), reading.windows.map { it.percentUsed })
+        assertEquals(Instant.parse("2026-10-15T03:49:00Z"), reading.windows[0].resetsAt)
+        assertEquals(Instant.parse("2026-10-16T08:59:00Z"), reading.windows[1].resetsAt)
+        assertEquals(Instant.parse("2026-10-16T08:59:00Z"), reading.windows[2].resetsAt)
+    }
+
+    @Test
     fun aResetThatHasNoDayIsTheNextTimeTheClockSaysSo() {
         // 5:49am in Paris: 03:49 UTC, which is after 01:00; and 12:00am is the next midnight.
         assertEquals(Instant.parse("2026-10-15T03:49:00Z"), UsageParsers.parseReset("5:49am (Europe/Paris)", now))
