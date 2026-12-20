@@ -4,3 +4,6 @@
 *.zsh text eol=lf
 *.fish text eol=lf
 .zshenv text eol=lf
+
+# The files that the tests of minisign verify are signed as they are: converted to CRLF by a checkout on Windows, they no longer match their signature.
+app-core/src/test/resources/app/katty/core/minisign/** -text
