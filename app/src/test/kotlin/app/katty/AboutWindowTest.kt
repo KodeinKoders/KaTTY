@@ -31,6 +31,7 @@ class AboutWindowTest {
 
         onNodeWithContentDescription("KaTTY logo").assertIsDisplayed()
         onNodeWithText("KaTTY").assertIsDisplayed()
+        onNodeWithText("Kodein agentic TeleTYpe").assertIsDisplayed()
         onNodeWithText(versionText()).assertIsDisplayed()
         onNodeWithText(commitDateText()!!).assertIsDisplayed()
         onNodeWithText("Made with love by Kodein Koders").assertIsDisplayed()
@@ -55,7 +56,7 @@ class AboutWindowTest {
 
         // A line that does not fit is not pushed out of the column: it is given what height is left, down to none.
         val line = onNodeWithText(versionText()).getUnclippedBoundsInRoot().height
-        for (text in listOf("Branch", commitDateText()!!, "Made with love by Kodein Koders")) {
+        for (text in listOf("Kodein agentic TeleTYpe", "Branch", commitDateText()!!, "Made with love by Kodein Koders")) {
             val bounds = onNodeWithText(text, substring = true).getUnclippedBoundsInRoot()
             assertTrue(bounds.bottom <= size.height, "$text is in the window: $bounds")
             // A branch with a long name is cut short.

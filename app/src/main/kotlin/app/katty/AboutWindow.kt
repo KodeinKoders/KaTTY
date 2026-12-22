@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -41,10 +42,11 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.ui.window.DialogModalityType
+import androidx.compose.ui.window.DialogWindow
+import androidx.compose.ui.window.rememberDialogState
 import app.katty.ui.Katty
 import app.katty.ui.UiScale
-import org.jetbrains.jewel.window.DecoratedWindow
 import org.slf4j.LoggerFactory
 import java.awt.Desktop
 import java.awt.EventQueue
@@ -139,22 +141,29 @@ internal fun takeQuitItem(onQuitRequest: (answer: (Boolean) -> Unit) -> Unit) {
 }
 
 /**
- * The About window: the logo, the name, the version and the commit, and who made it, with a link. A window of its own, which is closed with its
- * button, Escape or ⌘W; it does not keep anything.
+ * The About window: the logo, the name, the version and the commit, and who made it, with a link. A dialog that is modal for the whole
+ * application: no other window of KaTTY takes a click or a key while it is open. It is closed with its button, Escape or ⌘W, and keeps nothing.
+ *
+ * It is not a `DecoratedWindow` of Jewel, which is a frame, and a frame cannot be modal: its title bar is the system's. On macOS that bar is
+ * transparent, with the content under it, as macOS's own About panels are, in the appearance of the application's theme.
  */
+// The modality of a dialog is experimental in Compose.
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun AboutWindow(uiScale: Float, onClose: () -> Unit, updates: UpdateControls = UpdateControls.NONE) {
     val content = aboutContentSize(uiScale)
     val size = DpSize(content.width, content.height + TITLE_BAR_HEIGHT)
-    val state = rememberWindowState(position = WindowPosition(Alignment.Center), size = size)
+    val state = rememberDialogState(position = WindowPosition(Alignment.Center), size = size)
     // The text of the application made bigger or smaller while the window is open.
     LaunchedEffect(size) { state.size = size }
-    DecoratedWindow(
+    val dark = Katty.colors.dark
+    DialogWindow(
         onCloseRequest = onClose,
+        state = state,
         title = "About $APP_NAME",
         icon = remember { AppIcon.painter() },
-        state = state,
         resizable = false,
+        modalityType = DialogModalityType.ApplicationModal,
         onPreviewKeyEvent = { event ->
             val close = event.type == KeyEventType.KeyDown &&
                 (event.key == Key.Escape || event.isCommandPressed() && !event.isShiftPressed && !event.isAltPressed && event.key == Key.W)
@@ -162,20 +171,33 @@ internal fun AboutWindow(uiScale: Float, onClose: () -> Unit, updates: UpdateCon
             close
         },
     ) {
+        if (MAC) {
+            // The JetBrains Runtime reads these properties of the root pane when they change, so they apply to the dialog that is already shown.
+            LaunchedEffect(dark) {
+                window.rootPane.putClientProperty("apple.awt.fullWindowContent", true)
+                window.rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
+                window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
+                window.rootPane.putClientProperty("apple.awt.windowAppearance", if (dark) "NSAppearanceNameDarkAqua" else "NSAppearanceNameAqua")
+            }
+        }
         UiScale(uiScale) {
-            KattyTitleBar { Text("About $APP_NAME", color = Katty.colors.text) }
             AboutContent(updates = updates)
         }
     }
 }
 
+private val MAC = System.getProperty("os.name").startsWith("Mac")
+
 /**
  * The size of what the About window shows under its title bar, which grows with the text of the application ([uiScale]): at a fixed size the
  * lines wrap, and the last ones are cut.
  */
-internal fun aboutContentSize(uiScale: Float): DpSize = DpSize(360.dp * uiScale, 390.dp * uiScale)
+internal fun aboutContentSize(uiScale: Float): DpSize = DpSize(360.dp * uiScale, 412.dp * uiScale)
 
-// The height of Jewel's title bar, which does not follow the text of the application.
+/** What [APP_NAME] stands for. */
+internal const val APP_NAME_MEANING = "Kodein agentic TeleTYpe"
+
+// The height of a title bar of the system, at most: it does not follow the text of the application, and the content is centered in what is left.
 private val TITLE_BAR_HEIGHT = 40.dp
 
 /**
@@ -194,7 +216,9 @@ internal fun AboutContent(modifier: Modifier = Modifier, branch: String = BuildC
         if (logo != null) Image(logo, contentDescription = "$APP_NAME logo", modifier = Modifier.size(120.dp))
         Spacer(Modifier.height(12.dp))
         Text(APP_NAME, color = colors.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
+        // What the name stands for: its capitals are its letters.
+        Text(APP_NAME_MEANING, color = colors.text, fontSize = 14.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
         Text(versionText(), color = colors.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
         branchText(branch)?.let { text ->
             Spacer(Modifier.height(2.dp))
@@ -218,6 +242,7 @@ internal fun AboutContent(modifier: Modifier = Modifier, branch: String = BuildC
                         }
                     },
                     fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
