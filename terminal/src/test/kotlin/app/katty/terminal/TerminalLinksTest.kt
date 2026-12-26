@@ -101,6 +101,63 @@ class TerminalLinksTest {
         assertEquals(Triple("README.adoc", null, null), path("\tmodified:   README.adoc", "README"))
     }
 
+    // The paths that the character at the start of [around] may be part of, the longest first.
+    private fun paths(text: String, around: String, windows: Boolean = false): List<Triple<String, Int?, Int?>> {
+        val index = text.indexOf(around).takeIf { it >= 0 } ?: error("$around is not in $text")
+        return findPaths(text, index, windows).map { Triple(it.path, it.line, it.column) }
+    }
+
+    @Test
+    fun aPathMayHaveSpacesWhichTheDiskDecides() {
+        val text = "e: /Users/me/My Project/src/Foo.kt:12:5 bad"
+        assertEquals(
+            listOf(Triple("/Users/me/My Project/src/Foo.kt", 12, 5), Triple("/Users/me/My", null, null)),
+            paths(text, "/Users"),
+            "The colon after `e` is no space: it is not a word of the path",
+        )
+        assertEquals(
+            listOf(Triple("/Users/me/My Project/src/Foo.kt", 12, 5), Triple("Project/src/Foo.kt", 12, 5)),
+            paths(text, "Project"),
+        )
+        assertEquals(listOf(Triple("/Users/me/My Project/src/Foo.kt", 12, 5)), paths(text, " Project"), "The space is part of it")
+        assertEquals(listOf(Triple("bad", null, null)), paths(text, "bad"), "A line ends a path")
+    }
+
+    @Test
+    fun theWordsOfAPathWithSpacesAreTheOnesAroundTheCharacter() {
+        assertEquals(
+            listOf(
+                Triple("Copied My File.txt", null, null), Triple("My File.txt", null, null), Triple("Copied My", null, null), Triple("My", null, null),
+            ),
+            paths("Copied My File.txt.", "My"),
+            "What ends a sentence is not part of it",
+        )
+        assertEquals(listOf(Triple("File.txt", null, null)), paths("My  File.txt", "File"), "Two spaces are two columns of `ls`")
+    }
+
+    @Test
+    fun aPathMayHaveTheSpacesThatAShellEscapesOrBeInQuotes() {
+        assertEquals(
+            listOf(Triple("open My File.txt", null, null), Triple("My File.txt", null, null), Triple("File.txt", null, null)),
+            paths("open My\\ File.txt", "File"),
+            "The backslash is not part of the name",
+        )
+        assertEquals(Triple("My File.txt", null, null), paths("'My File.txt'  other", "My").first(), "As GNU's ls prints it")
+        assertEquals(
+            listOf(Triple("at C:\\Program Files\\App\\a.txt", 3, null), Triple("C:\\Program Files\\App\\a.txt", 3, null), Triple("Files\\App\\a.txt", 3, null)),
+            paths("at C:\\Program Files\\App\\a.txt:3", "Files", windows = true),
+            "On Windows, where the backslash is a separator",
+        )
+    }
+
+    @Test
+    fun aPathHasEightWordsAtMost() {
+        val text = (1..12).joinToString(" ") { "w$it" }
+        val longest = paths(text, "w6").first().first
+        assertEquals(8, longest.split(' ').size, longest)
+        assertTrue(paths(text, "w6").all { "w6" in it.first.split(' ') })
+    }
+
     @Test
     fun aPathOfWindowsHasItsDriveAndItsBackslashes() {
         fun windows(text: String, around: String) =

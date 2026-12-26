@@ -539,14 +539,17 @@ public class TerminalSession private constructor(
      *
      * The path of a file or a folder written in the text (`src/Foo.kt:42:5`, `README.adoc`, `src`) is a link when it is there: absolute, from the
      * home, or relative to the directory of the program that has the terminal, else to the one the shell reported (OSC 7). Its [TerminalLink.file]
-     * says which and at what line, as it does for a `file://` address. It is looked for on the disk, outside the lock: a few system calls.
+     * says which and at what line, as it does for a `file://` address. A path may have spaces (`My Project/Foo.kt`, `My\ File.txt`): the longest
+     * run of words around the cell that is there is the link. It is looked for on the disk, outside the lock: a system call or two for each run.
      */
     public fun linkAt(column: Int, row: Int): TerminalLink? {
         val rows = producer.frames.value.rows
         val cells = rows.getOrNull(row)?.cells ?: return null
         if (column !in cells.indices) return null
-        val link = whileOpen(null) { markedLink(rows, column, row, terminal::hyperlinkAt) ?: writtenLink(rows, column, row) } ?: return null
-        return fileLink(link) { listOfNotNull(foregroundCommand()?.directory, workingDirectory.value).distinct() }
+        val links = whileOpen(emptyList()) { markedLink(rows, column, row, terminal::hyperlinkAt)?.let(::listOf) ?: writtenLinks(rows, column, row) }
+        // Asked once, for all the paths that may be there.
+        val directories by lazy { listOfNotNull(foregroundCommand()?.directory, workingDirectory.value).distinct() }
+        return links.firstNotNullOfOrNull { link -> fileLink(link) { directories } }
     }
 
     private fun scroll(to: GhosttyScrollViewport): Unit = mutate { terminal.scroll(to) }

@@ -19,10 +19,10 @@ class LinkFinderTest {
         val rows = listOf(row("see http:/", wrapped = true), row("/a.b/c end"))
         val link = TerminalLink("http://a.b/c", listOf(TerminalLinkSegment(0, 4..9), TerminalLinkSegment(1, 0..5)))
 
-        assertEquals(link, writtenLink(rows, 5, 0))
-        assertEquals(link, writtenLink(rows, 2, 1))
+        assertEquals(listOf(link), writtenLinks(rows, 5, 0))
+        assertEquals(listOf(link), writtenLinks(rows, 2, 1))
         // The word after it is not part of it: it is a word of its own, which the session looks for on the disk.
-        assertEquals(TerminalLink("end", 1, 7..9).copy(file = TerminalFilePosition("end")), writtenLink(rows, 8, 1))
+        assertEquals(listOf(TerminalLink("end", 1, 7..9).copy(file = TerminalFilePosition("end"))), writtenLinks(rows, 8, 1))
     }
 
     @Test
@@ -30,22 +30,36 @@ class LinkFinderTest {
         val rows = listOf(row("at src/Foo", wrapped = true), row(".kt:12 x"))
         val link = TerminalLink("src/Foo.kt:12", listOf(TerminalLinkSegment(0, 3..9), TerminalLinkSegment(1, 0..5)), TerminalFilePosition("src/Foo.kt", 12))
 
-        assertEquals(link, writtenLink(rows, 4, 0))
-        assertEquals(link, writtenLink(rows, 5, 1))
-        assertEquals(TerminalFilePosition("x"), writtenLink(rows, 7, 1)?.file, "The word after it is a word of its own")
-        assertNull(writtenLink(rows, 6, 1), "Nor is the space between them")
+        // The word before it, after one space, may be the start of a path that has one, which the disk decides.
+        assertEquals(listOf("at src/Foo.kt:12", "src/Foo.kt:12"), writtenLinks(rows, 4, 0).map { it.url })
+        assertEquals(link, writtenLinks(rows, 4, 0).last())
+        assertEquals(link, writtenLinks(rows, 5, 1).last())
+        assertEquals(listOf(TerminalFilePosition("x")), writtenLinks(rows, 7, 1).map { it.file }, "The word after it is a word of its own, since a line ends a path")
+        assertEquals(emptyList(), writtenLinks(rows, 6, 1), "Nor is the space between them")
+    }
+
+    @Test
+    fun aPathThatHasSpacesAndWrapsIsFoundWholeFromAnyOfItsWords() {
+        val rows = listOf(row("e: My Proj", wrapped = true), row("ect/A.kt:3"))
+        val whole = TerminalLink(
+            "My Project/A.kt:3", listOf(TerminalLinkSegment(0, 3..9), TerminalLinkSegment(1, 0..9)), TerminalFilePosition("My Project/A.kt", 3),
+        )
+
+        assertEquals(listOf(whole, TerminalLink("My", 0, 3..4).copy(file = TerminalFilePosition("My"))), writtenLinks(rows, 3, 0))
+        assertEquals(whole, writtenLinks(rows, 2, 1).first())
+        assertEquals(listOf(whole), writtenLinks(rows, 5, 0), "The space is part of it")
     }
 
     @Test
     fun anAddressIsNotAPath() {
-        assertEquals(null, writtenLink(listOf(row("http://a.b")), 3, 0)?.file)
+        assertEquals(listOf(null), writtenLinks(listOf(row("http://a.b")), 3, 0).map { it.file })
     }
 
     @Test
     fun aWrittenLinkDoesNotGoOnOntoARowThatIsNotItsLine() {
         val rows = listOf(row("http://a.b"), row("/c"))
 
-        assertEquals(TerminalLink("http://a.b", 0, 0..9), writtenLink(rows, 0, 0))
+        assertEquals(listOf(TerminalLink("http://a.b", 0, 0..9)), writtenLinks(rows, 0, 0))
     }
 
     @Test

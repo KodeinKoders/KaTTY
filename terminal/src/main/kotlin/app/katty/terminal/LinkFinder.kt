@@ -57,10 +57,11 @@ internal fun markedLink(rows: List<TerminalRow>, column: Int, row: Int, hyperlin
 }
 
 /**
- * A link that is written in the text at [column] and [row] of [rows]: of the row, and of the rows that it wraps onto, which are one line. An address
- * comes first; else a path ([findPath]), whose [TerminalLink.file] is the path as it is written, which [fileLink] then looks for.
+ * The links that may be written in the text at [column] and [row] of [rows]: of the row, and of the rows that it wraps onto, which are one line.
+ * An address comes first, alone; else the paths that may have the cell ([findPaths], the longest first), whose [TerminalLink.file] is the path as
+ * it is written, which [fileLink] then looks for, the first that is there being the link.
  */
-internal fun writtenLink(rows: List<TerminalRow>, column: Int, row: Int): TerminalLink? {
+internal fun writtenLinks(rows: List<TerminalRow>, column: Int, row: Int): List<TerminalLink> {
     var first = row
     while (first > 0 && first > row - LINK_ROWS && rows[first - 1].wrapped) first--
     var last = row
@@ -83,25 +84,25 @@ internal fun writtenLink(rows: List<TerminalRow>, column: Int, row: Int): Termin
     }
     var index = -1
     for (i in rowOf.indices) if (rowOf[i] == row && columnOf[i] == column) { index = i; break }
-    if (index < 0) return null
-    // An address, else the path of a file, which the session looks for: its file is the path as it is written until then.
-    val url = findUrl(text.toString(), index)
-    val path = if (url == null) findPath(text.toString(), index) else null
-    val range = url ?: path?.range ?: return null
-    val file = path?.let { TerminalFilePosition(it.path, it.line, it.column) }
+    if (index < 0) return emptyList()
 
-    // The cells of each row that the characters of the address are on.
-    val segments = ArrayList<TerminalLinkSegment>()
-    var i = range.first
-    while (i <= range.last) {
-        val segmentRow = rowOf[i]
-        val startColumn = columnOf[i]
-        var endColumn = startColumn
-        while (i <= range.last && rowOf[i] == segmentRow) {
-            endColumn = columnOf[i]
-            i++
+    // The cells of each row that the characters of [range] are on.
+    fun link(range: IntRange, file: TerminalFilePosition?): TerminalLink {
+        val segments = ArrayList<TerminalLinkSegment>()
+        var i = range.first
+        while (i <= range.last) {
+            val segmentRow = rowOf[i]
+            val startColumn = columnOf[i]
+            var endColumn = startColumn
+            while (i <= range.last && rowOf[i] == segmentRow) {
+                endColumn = columnOf[i]
+                i++
+            }
+            segments += TerminalLinkSegment(segmentRow, startColumn..endColumn)
         }
-        segments += TerminalLinkSegment(segmentRow, startColumn..endColumn)
+        return TerminalLink(text.substring(range.first, range.last + 1), segments, file)
     }
-    return TerminalLink(text.substring(range.first, range.last + 1), segments, file)
+
+    findUrl(text.toString(), index)?.let { return listOf(link(it, null)) }
+    return findPaths(text.toString(), index).map { link(it.range, TerminalFilePosition(it.path, it.line, it.column)) }
 }

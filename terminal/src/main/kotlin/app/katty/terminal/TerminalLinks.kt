@@ -39,8 +39,8 @@ internal class PathMatch(val range: IntRange, val path: String, val line: Int?, 
  * The path of a file or a folder in [text] that has the character at [index], with the line and the column that follow it, as compilers, test
  * runners and `grep -n` print them (`src/Foo.kt:42:5`, `Foo.java:42: error`), or a path alone (`git status`, `ls`: `src`, `Makefile`); `null`
  * when the character is not part of one. Whether it is there is not known here: any word with a letter may be one (not `12:34:56` nor `1.2.3`),
- * and only the ones that are on the disk are links. A space ends it (a path that has one is not found), and so does what ends a sentence, as for
- * an address. On [windows], a path may start with a drive and have backslashes (`C:\src\Foo.kt:42`).
+ * and only the ones that are on the disk are links. A space ends it (the paths that have one are [findPaths]'s), and so does what ends a
+ * sentence, as for an address. On [windows], a path may start with a drive and have backslashes (`C:\src\Foo.kt:42`).
  */
 internal fun findPath(text: String, index: Int, windows: Boolean = isWindows): PathMatch? {
     for (match in (if (windows) WINDOWS_PATH else PATH).findAll(text)) {
@@ -56,6 +56,63 @@ internal fun findPath(text: String, index: Int, windows: Boolean = isWindows): P
         return PathMatch(match.range.first..end, path, line, column)
     }
     return null
+}
+
+// A path that has spaces has this many words at most: each run of words is looked for on the disk, and a line of prose has many.
+private const val MAX_PATH_WORDS = 8
+
+/**
+ * The paths in [text] that may have the character at [index], the longest first, which the disk decides between ([fileLink] takes the first that
+ * is there). A path may have spaces: written as it is (`/Users/me/My Project/Foo.kt:12`, `My File.txt` as `ls` prints it, or in quotes), or with
+ * the backslash of a shell before each (`My\ File.txt`, not on [windows], where it is a separator), and nothing in the text tells it from words
+ * that follow one another. So each run of up to [MAX_PATH_WORDS] words of [findPath] separated by one space that has the character is one, the
+ * space included; only its last word may have a line, which ends a path. The last is the word alone ([findPath]), when it is one.
+ */
+internal fun findPaths(text: String, index: Int, windows: Boolean = isWindows): List<PathMatch> {
+    val alone = findPath(text, index, windows)
+    val words = (if (windows) WINDOWS_PATH else PATH).findAll(text).toList()
+    // The word that has the character, or the two around the space that it is.
+    val after = words.indexOfFirst { it.range.last >= index }
+    if (after < 0) return listOfNotNull(alone)
+    val before = if (index >= words[after].range.first) after else after - 1
+    if (before < 0 || (before != after && !joined(text, words[before], words[after], windows))) return listOfNotNull(alone)
+
+    var first = before
+    while (first > 0 && after - first + 1 < MAX_PATH_WORDS && joined(text, words[first - 1], words[first], windows)) first--
+    var last = after
+    while (last + 1 < words.size && last - before + 1 < MAX_PATH_WORDS && joined(text, words[last], words[last + 1], windows)) last++
+
+    val spaced = ArrayList<PathMatch>()
+    for (start in first..before) {
+        for (end in after..last) {
+            if (end == start || end - start + 1 > MAX_PATH_WORDS) continue
+            spacedPath(text, index, words[start], words[end], windows)?.let { spaced += it }
+        }
+    }
+    spaced.sortByDescending { it.range.last - it.range.first }
+    return spaced + listOfNotNull(alone)
+}
+
+// Whether [a] and [b] are words of one path: one space between them, which a shell may have escaped, and no line after [a].
+private fun joined(text: String, a: MatchResult, b: MatchResult, windows: Boolean): Boolean {
+    if (a.groups[2] != null) return false
+    val between = text.substring(a.range.last + 1, b.range.first)
+    return between == " " || (!windows && between == "\\ ")
+}
+
+// The path from the word [first] to the word [last], with the line and the column of the last, or `null` when it has no letter or does not
+// reach [index] once what ends a sentence is left out.
+private fun spacedPath(text: String, index: Int, first: MatchResult, last: MatchResult, windows: Boolean): PathMatch? {
+    val start = first.range.first
+    val written = text.substring(start, last.groups[1]!!.range.last + 1)
+    val lineGroup = last.groups[2]
+    val kept = if (lineGroup == null) written.substring(0, trimmedLength(written)) else written
+    val end = lineGroup?.let { last.range.last } ?: (start + kept.length - 1)
+    val path = if (windows) kept else kept.replace("\\ ", " ")
+    if (index > end || path.none { it.isLetter() }) return null
+    val line = lineGroup?.value?.toInt()?.takeIf { it > 0 }
+    val column = last.groups[3]?.value?.toInt()?.takeIf { it > 0 && line != null }
+    return PathMatch(start..end, path, line, column)
 }
 
 private fun trimmedLength(url: String): Int {

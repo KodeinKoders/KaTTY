@@ -146,4 +146,35 @@ class FileLinksTest {
             assertNull(session.linkAt(1, 2), "There is no such folder")
         }
     }
+
+    @Test
+    fun thePathThatHasSpacesIsTheLongestOneThatIsThere() {
+        val foo = file("My Project/src/Foo.kt")
+        val myFile = file("My File.txt")
+        // `Project` alone is there too: the longer path wins.
+        file("Project")
+        val address = if (testsOnWindows) "/" + root.toString().replace('\\', '/') else root.toString()
+        // The second path as a shell escapes it.
+        val escaped = if (testsOnWindows) "My File.txt" else "My\\\\ File.txt"
+        val script = "printf '\\033]7;file://localhost$address\\007e: My Project/src/Foo.kt:3 bad\\r\\n$escaped  zz\\r\\nEND'; sleep 30"
+        TerminalSession.start(40, 6, command = sh(script), shellIntegration = false).use { session ->
+            runBlocking {
+                withTimeout(15_000) {
+                    session.frames.first { frame -> frame.rows[2].cells.take(3).joinToString("") { it.text } == "END" }
+                    session.workingDirectory.first { it == root.toString() }
+                }
+            }
+            val screen = session.frames.value.rows.take(3).map { r -> r.cells.joinToString("") { it.text } }
+
+            for (column in listOf(3, 5, 8, 20)) {
+                val link = session.linkAt(column, 0)
+                assertEquals(TerminalFilePosition(foo.toString(), 3), link?.file, "At $column: $screen")
+                assertEquals(listOf(TerminalLinkSegment(0, 3..25)), link?.segments)
+            }
+            val file = session.linkAt(0, 1)
+            assertEquals(TerminalFilePosition(myFile.toString()), file?.file, "$screen")
+            assertEquals(listOf(TerminalLinkSegment(1, 0..(if (testsOnWindows) 10 else 11))), file?.segments)
+            assertNull(session.linkAt(15, 1), "There is no such file: $screen")
+        }
+    }
 }
