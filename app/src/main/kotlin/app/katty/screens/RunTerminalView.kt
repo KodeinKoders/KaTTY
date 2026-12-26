@@ -58,6 +58,7 @@ import app.katty.KeyBinding
 import app.katty.copyToClipboard
 import app.katty.readClipboard
 import app.katty.terminal.TerminalSession
+import app.katty.ui.requestFocusIfAttached
 import app.katty.ui.KattyMenu
 import app.katty.core.AgentState
 import app.katty.core.AiAnswer
@@ -189,7 +190,7 @@ internal fun RunOverlay(
     LaunchedEffect(run.generation, session, focusTerminals, focusTick) {
         if (focusTerminals && session != null) {
             withFrameNanos { }
-            runCatching { run.focus.requestFocus() }
+            run.focus.requestFocusIfAttached()
         }
     }
     Box(modifier.fillMaxSize()) {
@@ -276,7 +277,7 @@ internal fun RunOverlay(
                                 session,
                                 onClose = {
                                     actions.onFindClosed()
-                                    runCatching { run.focus.requestFocus() }
+                                    run.focus.requestFocusIfAttached()
                                 },
                                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
                             )
@@ -340,7 +341,7 @@ internal fun RunDialog(
                 when (answer) {
                     is AiAnswer.Command -> {
                         state.setTextAndPlaceCursorAtEnd(answer.line)
-                        runCatching { focus.requestFocus() }
+                        focus.requestFocusIfAttached()
                     }
                     is AiAnswer.Failed -> failure = "The AI command failed: ${answer.reason}."
                 }

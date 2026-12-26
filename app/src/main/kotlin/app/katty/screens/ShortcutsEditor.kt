@@ -54,6 +54,7 @@ import app.katty.ShortcutGroup
 import app.katty.ShortcutMap
 import app.katty.TerminalKeys
 import app.katty.isCommandPressed
+import app.katty.ui.requestFocusIfAttached
 import app.katty.ui.Katty
 import app.katty.ui.KattyTextButton
 import app.katty.ui.ListKey
@@ -214,7 +215,7 @@ internal fun ShortcutsEditor(map: ShortcutMap, onChange: (ShortcutMap) -> Unit, 
         message = null
         pending = null
         // The keys go to the editor while the focus is in it, and a click took it to a button.
-        runCatching { focus.requestFocus() }
+        focus.requestFocusIfAttached()
     }
 
     Column(

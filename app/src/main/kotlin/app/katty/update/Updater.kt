@@ -149,7 +149,12 @@ internal class Updater(
             _state.value = UpdateState.Unavailable(reason, RELEASES_PAGE)
             return
         }
-        runCatching { Files.list(directories.updates).use { files -> files.filter { it.fileName.toString().endsWith(".part") }.toList() }.forEach(Files::deleteIfExists) }
+        // What a download that was stopped left.
+        try {
+            Files.list(directories.updates).use { files -> files.filter { it.fileName.toString().endsWith(".part") }.toList() }.forEach(Files::deleteIfExists)
+        } catch (e: Exception) {
+            logger.warn("Could not delete the downloads that were stopped", e)
+        }
         installation.failure()?.let { failure ->
             failure.version?.let { failed = it }
             _state.value = UpdateState.Failed(failure.reason)
@@ -238,7 +243,11 @@ internal class Updater(
                 logger.warn("Could not download KaTTY {}", version, e)
                 _state.value = UpdateState.Failed(reasonOf(e))
             } finally {
-                runCatching { Files.deleteIfExists(file) }
+                try {
+                    Files.deleteIfExists(file)
+                } catch (e: IOException) {
+                    logger.warn("Could not delete {}", file, e)
+                }
             }
         } finally {
             busy.unlock()

@@ -93,7 +93,11 @@ internal class MacBundleInstallation(
         val version = runCatching { verifier.versionOf(staged) }.getOrNull()
         if (version != null && current != null && version > current && runCatching { verifier.verifyApp(staged, version) }.isSuccess) return version
         logger.info("Deleting {}: it is not a newer version that checks", staged)
-        runCatching { deleteRecursively(staged) }
+        try {
+            deleteRecursively(staged)
+        } catch (e: Exception) {
+            logger.warn("Could not delete {}", staged, e)
+        }
         return null
     }
 

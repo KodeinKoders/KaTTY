@@ -57,10 +57,10 @@ class WindowControllerTest {
         override fun copy(text: String) = Unit
         override fun readClipboard(): String? = null
         override fun reveal(directory: String) = Unit
-        override fun openIn(bundleId: String, directory: String) {
-            opened += bundleId to directory
+        override fun openIn(application: String, directory: String) {
+            opened += application to directory
         }
-        override fun openFile(ide: app.katty.core.Ide, bundleId: String, file: app.katty.terminal.TerminalFilePosition) {
+        override fun openFile(ide: app.katty.core.Ide, application: String, file: app.katty.terminal.TerminalFilePosition) {
             openedFiles += ide to file
         }
         override fun openBoardWindow() = Unit

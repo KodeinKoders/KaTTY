@@ -113,7 +113,7 @@ internal object WindowsProcessInspector : ProcessInspector {
 
     // The directory of [pid], as pty4j's helper of Windows reads it (`C:\src\`), without the separator at its end but for a drive's root.
     private fun currentDirectory(pid: Int): String? = try {
-        WinHelper.getCurrentDirectory(pid.toLong())?.let { if (it.length > 3) it.trimEnd('\\') else it }
+        WinHelper.getCurrentDirectory(pid.toLong()).let { if (it.length > 3) it.trimEnd('\\') else it }
     } catch (e: Exception) {
         logger.debug("Could not read the directory of {}", pid, e)
         null

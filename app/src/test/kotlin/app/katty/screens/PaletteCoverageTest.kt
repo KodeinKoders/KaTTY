@@ -34,7 +34,7 @@ class PaletteCoverageTest {
 
     // Two projects, the first with two workspaces, the first of which has two terminals: the one that is selected.
     private fun built() {
-        val api = store.addProject("/dev/api")!!
+        val api = store.addProject("/dev/api")
         val first = state.selection.workspace!!
         store.split(state.selection.terminal!!, SplitDirection.ROW)
         store.addWorkspace(api, "second")

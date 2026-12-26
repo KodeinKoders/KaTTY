@@ -573,7 +573,7 @@ public fun Terminal(
                         if (overSticky != onSticky) overSticky = onSticky
                         if (onSticky && info.kind == PointerInfo.Kind.PRESS && info.button == TerminalMouseButton.LEFT) {
                             scrolledAt++
-                            session.scrollToRow(stickyNow!!.startRow)
+                            session.scrollToRow(stickyNow.startRow)
                             event.changes.forEach { it.consume() }
                             continue
                         }

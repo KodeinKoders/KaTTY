@@ -257,7 +257,7 @@ class GhosttySnapshotTest {
     @Test
     fun refusingManySnapshotsLeavesNothingBehind() {
         val good = terminal.snapshot()
-        repeat(2000) { GhosttyTerminal.runCatching { restore(good.copyOf(good.size / 2)) } }
+        repeat(2000) { assertFailsWith<GhosttySnapshotException> { GhosttyTerminal.restore(good.copyOf(good.size / 2)) } }
         restore(good)
     }
 

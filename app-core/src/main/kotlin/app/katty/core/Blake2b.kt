@@ -94,7 +94,7 @@ internal class Blake2b512 {
         const val PARAMETERS = 0x01010000L or DIGEST_BYTES.toLong()
 
         // The first 64 bits of the fractional parts of the square roots of the first eight primes, as SHA-512's.
-        val IV = ulongArrayOf(
+        val IV = listOf(
             0x6a09e667f3bcc908uL, 0xbb67ae8584caa73buL, 0x3c6ef372fe94f82buL, 0xa54ff53a5f1d36f1uL,
             0x510e527fade682d1uL, 0x9b05688c2b3e6c1fuL, 0x1f83d9abfb41bd6buL, 0x5be0cd19137e2179uL,
         ).map { it.toLong() }.toLongArray()

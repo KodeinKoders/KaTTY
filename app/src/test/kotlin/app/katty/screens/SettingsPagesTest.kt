@@ -34,8 +34,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.requestFocus
-import androidx.compose.ui.test.runComposeUiTest
-import androidx.compose.ui.test.runSkikoComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import app.katty.AppShortcut
 import app.katty.ShortcutMap
 import app.katty.core.Agent

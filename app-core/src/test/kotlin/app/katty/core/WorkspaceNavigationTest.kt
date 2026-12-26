@@ -11,11 +11,11 @@ class WorkspaceNavigationTest {
 
     // Two projects: `api` with workspaces a1 a2 a3, `web` with w1, and `empty`, which has none.
     private fun built(): Map<String, WorkspaceId> {
-        val api = store.addProject("/dev/api")!!
+        val api = store.addProject("/dev/api")
         val a1 = state.selection.workspace!!
         val a2 = store.addWorkspace(api)!!
         val a3 = store.addWorkspace(api)!!
-        val web = store.addProject("/dev/web")!!
+        val web = store.addProject("/dev/web")
         val w1 = state.selection.workspace!!
         store.renameWorkspace(a1, "a1")
         store.renameWorkspace(a2, "a2")
@@ -71,7 +71,7 @@ class WorkspaceNavigationTest {
     @Test
     fun aProjectWithNoWorkspaceIsPassedOverToTheNearestOne() {
         val w = built()
-        val empty = store.addProject("/dev/empty")!!
+        val empty = store.addProject("/dev/empty")
         // A project without workspace: the last one is closed, which is the way to have one.
         store.closeWorkspace(state.selection.workspace!!)
         store.selectProject(empty)
@@ -163,9 +163,9 @@ class WorkspaceNavigationTest {
 
     @Test
     fun theNextProjectGoesInTheOrderTheyAreListedAndWrapsAround() {
-        val api = store.addProject("/dev/api")!!
-        val web = store.addProject("/dev/web")!!
-        val docs = store.addProject("/dev/docs")!!
+        val api = store.addProject("/dev/api")
+        val web = store.addProject("/dev/web")
+        val docs = store.addProject("/dev/docs")
         store.selectProject(api)
 
         assertEquals(web, state.projectStep(1))
@@ -180,7 +180,7 @@ class WorkspaceNavigationTest {
 
     @Test
     fun withOneProjectItStaysAndWithNoneThereIsNone() {
-        val only = store.addProject("/dev/api")!!
+        val only = store.addProject("/dev/api")
 
         assertEquals(only, state.projectStep(1))
         assertNull(KattyState().projectStep(1))
@@ -188,11 +188,11 @@ class WorkspaceNavigationTest {
 
     @Test
     fun aProjectComesBackAtTheWorkspaceThatWasSelectedInItLast() {
-        val api = store.addProject("/dev/api")!!
+        val api = store.addProject("/dev/api")
         val first = state.selection.workspace!!
         val second = store.addWorkspace(api, "second")!!
         store.selectWorkspace(second)
-        val web = store.addProject("/dev/web")!!
+        val web = store.addProject("/dev/web")
 
         store.selectProject(api)
 
@@ -206,11 +206,11 @@ class WorkspaceNavigationTest {
 
     @Test
     fun aWorkspaceThatIsGoneIsNotComeBackTo() {
-        val api = store.addProject("/dev/api")!!
+        val api = store.addProject("/dev/api")
         val first = state.selection.workspace!!
         val second = store.addWorkspace(api, "second")!!
         store.selectWorkspace(second)
-        val web = store.addProject("/dev/web")!!
+        val web = store.addProject("/dev/web")
         store.closeWorkspace(second)
 
         store.selectProject(api)
@@ -221,7 +221,7 @@ class WorkspaceNavigationTest {
 
     @Test
     fun focusingATerminalAlsoRemembersItsWorkspaceForItsProject() {
-        val api = store.addProject("/dev/api")!!
+        val api = store.addProject("/dev/api")
         store.addWorkspace(api, "second")
         val inSecond = state.selection.terminal.let { store.state.value.projects.first().workspaces.last().layout.terminals().first().id }
         store.addProject("/dev/web")

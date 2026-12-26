@@ -68,7 +68,11 @@ internal class LinuxInstallation(
         val version = linuxCopyOf(staged)?.version
         if (version != null && current != null && version > current) return version
         logger.info("Deleting {}: it is not a newer version", staged)
-        runCatching { deleteTree(staged) }
+        try {
+            deleteTree(staged)
+        } catch (e: IOException) {
+            logger.warn("Could not delete {}", staged, e)
+        }
         return null
     }
 
@@ -96,7 +100,11 @@ internal class LinuxInstallation(
             Files.move(copy.folder, installed.staged, StandardCopyOption.ATOMIC_MOVE)
             logger.info("KaTTY {} is ready in {}", version, installed.staged)
         } finally {
-            runCatching { deleteTree(unpacked) }
+            try {
+                deleteTree(unpacked)
+            } catch (e: IOException) {
+                logger.warn("Could not delete {}", unpacked, e)
+            }
         }
     }
 
@@ -112,7 +120,13 @@ internal class LinuxInstallation(
             logger.info("KaTTY {} is installed in {}", version, installed.app)
             // The menu entry as the new version writes it, when it is still KaTTY's.
             if (desktopEntryLaunches(installed.desktopEntry, installed.app)) {
-                linuxCopyOf(installed.app)?.let { copy -> runCatching { writeDesktopEntry(installed.desktopEntry, copy) } }
+                linuxCopyOf(installed.app)?.let { copy ->
+                    try {
+                        writeDesktopEntry(installed.desktopEntry, copy)
+                    } catch (e: IOException) {
+                        logger.warn("Could not write {}", installed.desktopEntry, e)
+                    }
+                }
             }
             val launcher = launcherOf(installed.app).takeIf { relaunch }
             finish(ProcessHandle.current().pid(), LinuxExitStep.Replace(installed.staged, launcher), updates.resolve("install.log"))

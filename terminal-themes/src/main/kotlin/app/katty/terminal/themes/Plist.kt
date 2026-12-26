@@ -55,9 +55,9 @@ internal class PlistDict(
     }
 }
 
-private val xml = XML {
+private val xml = XML.v1 {
     // The children of a dictionary are told apart by the name of their element.
-    defaultPolicy {
+    policy {
         autoPolymorphic = true
     }
 }

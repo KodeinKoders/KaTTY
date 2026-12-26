@@ -268,6 +268,8 @@ This is how it is built.
 ### Testing the application
 
 - Interaction tests use `runComposeUiTest` with real sessions (`/bin/sh`, `sleep`); rendering tests draw with `render(...)` from `app/src/test/.../ui/Rendering.kt` into `app/build/renders`, in both themes: look at the images when you change how something is drawn.
+- **They are Compose's `v2` functions** (`androidx.compose.ui.test.v2.runComposeUiTest`, `runSkikoComposeUiTest`; the others are deprecated): the effects (`LaunchedEffect`, a `snapshotFlow` and its `debounce`) run on the test's thread, queued, and not at once as before. A test that waits for what an effect does waits with `waitUntil` (or `waitForIdle`), which runs them, and never with `Thread.sleep`, which holds them: `KeepWindowGeometryTest` waited for the file of the geometry by sleeping, and it was never written.
+- **A build has no warning**: the compiler's warnings, the main code's and the tests', are fixed, not left (`./gradlew build --rerun-tasks --warning-mode all` shows them all; an incremental build only shows the ones of the files it compiles again).
 - A test that presses ⌘ or spells a shortcut as a Mac writes it sets `Shortcuts.map = MAC_SHORTCUTS` (and puts `ShortcutMap.DEFAULT` back), so that it runs the same on a PC; `PcShortcutsTest` has a PC's.
 - A test that builds a `KattyStore` gives it a counter for ids, so that they are the same on every run.
 - Compose reads font feature settings **without quotes** (`liga 0`, not `'liga' 0`, which is ignored). A `LazyListState.scrollToItem` during the first layout throws: start the list at its index instead. `ImageComposeScene` does not wait for what a `LaunchedEffect` loads on another thread.

@@ -7,6 +7,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ShellsTest {
+    // As the state file reads it: what a later version added is not an error.
+    private val json = Json { ignoreUnknownKeys = true }
+
     private val zsh = ShellLaunch(listOf("/bin/zsh", "-l"), emptyMap(), "zsh", "zsh", isDefault = true)
 
     @Test
@@ -144,7 +147,7 @@ class ShellsTest {
 
     @Test
     fun settingsWrittenBeforeTheShellCouldBeChosenStartTheDefaultOne() {
-        val settings = Json { ignoreUnknownKeys = true }.decodeFromString(Settings.serializer(), """{"fontSize": 15.0}""")
+        val settings = json.decodeFromString(Settings.serializer(), """{"fontSize": 15.0}""")
 
         assertNull(settings.shell)
         assertEquals("", settings.shellCommand)

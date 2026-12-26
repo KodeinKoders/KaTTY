@@ -229,7 +229,7 @@ class ShellIntegrationTest {
         // The prompt is still being drawn at first, so the frame is where the cursor was: asked where it is, nothing is sent.
         await("the cursor to be where the frame has it") {
             val cursor = session.frames.value.cursor
-            cursor.x != null && cursor.x!! > 0 && !session.moveCursorTo(cursor.x!!, cursor.y!!)
+            cursor.x != null && cursor.x > 0 && !session.moveCursorTo(cursor.x, cursor.y!!)
         }
 
         session.typeAtThePrompt(typed)

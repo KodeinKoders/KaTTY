@@ -718,13 +718,13 @@ class TerminalSessionTest {
         val session = historySession()
         val bottom = session.frames.value
         assertTrue(bottom.scrollbar!!.atBottom)
-        assertEquals(6, bottom.scrollbar!!.len)
+        assertEquals(6, bottom.scrollbar.len)
 
         session.scrollBy(-10)
 
         val scrolled = session.awaitFrame { it.firstNumber() == bottom.firstNumber() - 10 }
-        assertEquals(bottom.scrollbar!!.offset - 10, scrolled.scrollbar!!.offset)
-        assertEquals(false, scrolled.scrollbar!!.atBottom)
+        assertEquals(bottom.scrollbar.offset - 10, scrolled.scrollbar!!.offset)
+        assertEquals(false, scrolled.scrollbar.atBottom)
         assertEquals(null, scrolled.cursor.x, "The cursor is on the screen, which is not in view")
     }
 
@@ -1647,7 +1647,7 @@ class TerminalSessionTest {
 
         val frame = session.awaitFrame { frame -> frame.rows.indices.any { frame.text(it) == "line 99" } }
         assertEquals(listOf("line 96", "line 97", "line 98", "line 99"), (0 until 5).map { frame.text(it) }.filter { it.isNotEmpty() })
-        assertTrue(frame.scrollbar!!.total > frame.scrollbar!!.len, "The lines that scrolled out are in the history")
+        assertTrue(frame.scrollbar!!.total > frame.scrollbar.len, "The lines that scrolled out are in the history")
     }
 
     @Test
@@ -1736,7 +1736,7 @@ class TerminalSessionTest {
         val smallFrame = small.awaitFrame { frame -> frame.rows.indices.any { frame.text(it) == "30000" } }
         val largeFrame = large.awaitFrame { frame -> frame.rows.indices.any { frame.text(it) == "30000" } }
 
-        assertTrue(smallFrame.scrollbar!!.total < largeFrame.scrollbar!!.total, "${smallFrame.scrollbar!!.total} rows against ${largeFrame.scrollbar!!.total}")
+        assertTrue(smallFrame.scrollbar!!.total < largeFrame.scrollbar!!.total, "${smallFrame.scrollbar.total} rows against ${largeFrame.scrollbar.total}")
     }
 
     @Test

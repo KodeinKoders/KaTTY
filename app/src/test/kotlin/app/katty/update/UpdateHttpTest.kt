@@ -164,9 +164,18 @@ class UpdateHttpTest {
             Socket(target.substringBeforeLast(':'), target.substringAfterLast(':').toInt()).use { upstream ->
                 tunnels.incrementAndGet()
                 client.getOutputStream().apply { write("HTTP/1.1 200 Connection established\r\n\r\n".toByteArray()); flush() }
-                val back = Thread { runCatching { upstream.getInputStream().transferTo(client.getOutputStream()) } }.apply { isDaemon = true; start() }
-                runCatching { input.transferTo(upstream.getOutputStream()) }
+                // Either side closing ends the copies.
+                val back = Thread { copy(upstream.getInputStream(), client.getOutputStream()) }.apply { isDaemon = true; start() }
+                copy(input, upstream.getOutputStream())
                 back.join(5_000)
+            }
+        }
+
+        private fun copy(from: java.io.InputStream, to: java.io.OutputStream) {
+            try {
+                from.transferTo(to)
+            } catch (_: IOException) {
+                // A side closed.
             }
         }
 

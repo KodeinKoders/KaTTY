@@ -418,8 +418,8 @@ class SessionRegistryTest {
 
     private fun git(directory: java.io.File, vararg arguments: String) {
         val process = ProcessBuilder(listOf("git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main") + arguments).directory(directory).redirectErrorStream(true).start()
-        process.inputStream.readBytes()
-        check(process.waitFor() == 0)
+        val output = process.inputStream.readBytes()
+        check(process.waitFor() == 0) { output.decodeToString() }
     }
 
     private fun await(what: String, condition: () -> Boolean) {

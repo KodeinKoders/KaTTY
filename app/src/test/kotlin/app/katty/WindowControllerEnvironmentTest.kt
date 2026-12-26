@@ -31,8 +31,8 @@ class WindowControllerEnvironmentTest {
         override fun reveal(directory: String) {
             revealed += directory
         }
-        override fun openIn(bundleId: String, directory: String) = Unit
-        override fun openFile(ide: app.katty.core.Ide, bundleId: String, file: app.katty.terminal.TerminalFilePosition) = Unit
+        override fun openIn(application: String, directory: String) = Unit
+        override fun openFile(ide: app.katty.core.Ide, application: String, file: app.katty.terminal.TerminalFilePosition) = Unit
         override fun openBoardWindow() = Unit
         override fun openAbout() = Unit
     }

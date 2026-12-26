@@ -758,6 +758,9 @@ class KattyStoreTest {
 }
 
 class UiScaleTest {
+    // As the state file reads it: what a later version added is not an error.
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
     @Test
     fun theUsualSizeIsOneAndTheScalesGoFromSmallerToBigger() {
         assertEquals(1f, Settings().effectiveUiScale)
@@ -783,9 +786,9 @@ class UiScaleTest {
 
     @Test
     fun aFileWithoutTheSettingHasTheUsualSize() {
-        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(Settings.serializer(), """{"layout":"AUTO"}""")
+        val settings = json.decodeFromString(Settings.serializer(), """{"layout":"AUTO"}""")
 
-        assertEquals(1f, json.uiScale)
+        assertEquals(1f, settings.uiScale)
     }
 
 }

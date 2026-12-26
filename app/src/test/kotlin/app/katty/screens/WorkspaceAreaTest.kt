@@ -41,7 +41,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.input.key.Key
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import app.katty.core.KattyStore
 import app.katty.core.SplitDirection
 import app.katty.core.terminals
@@ -152,7 +152,7 @@ class WorkspaceAreaTest {
                 val workspace = state.selectedWorkspace
                 androidx.compose.foundation.layout.Column {
                     // What had the keyboard: a palette's field, a rename.
-                    androidx.compose.foundation.text.BasicTextField("", {}, Modifier.testTag("other"))
+                    androidx.compose.foundation.text.BasicTextField(androidx.compose.foundation.text.input.rememberTextFieldState(), Modifier.testTag("other"))
                     if (workspace != null) {
                         WorkspaceArea(
                             workspace, state.selection.terminal, handles, state.settings, store, flipped = false, focusTerminals = true, focusTick = tick,

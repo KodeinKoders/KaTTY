@@ -22,6 +22,9 @@ import app.katty.core.ScreenBounds
 import app.katty.core.WindowGeometry
 import app.katty.core.WindowMode
 import java.awt.GraphicsEnvironment
+import org.slf4j.LoggerFactory
+
+private val logger = LoggerFactory.getLogger("app.katty.WindowPersistence")
 
 internal fun WindowMode.toPlacement(): WindowPlacement = when (this) {
     WindowMode.FLOATING -> WindowPlacement.Floating
@@ -92,7 +95,13 @@ internal fun keepWindowGeometry(state: WindowState, file: WindowFile, initial: W
         kept.set(latestOpen.value?.let { geometry.copy(open = it()) } ?: geometry)
     }
     // One write at a time, of what is kept when it is done.
-    val write = { runCatching { synchronized(file) { file.save(kept.get()) } } }
+    val write = {
+        try {
+            synchronized(file) { file.save(kept.get()) }
+        } catch (e: Exception) {
+            logger.warn("Could not write the geometry of a window", e)
+        }
+    }
     @OptIn(FlowPreview::class)
     LaunchedEffect(state) {
         snapshotFlow { listOf(state.placement, state.isMinimized, state.position, state.size) }
@@ -106,7 +115,6 @@ internal fun keepWindowGeometry(state: WindowState, file: WindowFile, initial: W
     val flush = {
         record()
         write()
-        Unit
     }
     // A window that leaves the composition (the application quits with it open) is written once more.
     val latestFlush = rememberUpdatedState(flush)

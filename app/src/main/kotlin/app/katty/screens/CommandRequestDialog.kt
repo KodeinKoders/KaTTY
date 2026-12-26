@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.katty.core.AiAnswer
+import app.katty.ui.requestFocusIfAttached
 import app.katty.ui.DialogScrim
 import app.katty.ui.Katty
 import app.katty.ui.OneLine
@@ -64,7 +65,7 @@ internal fun CommandRequestDialog(
     // The command of each answer, which the user may change before it is typed.
     val command = remember(answer) { TextFieldState(answered?.line.orEmpty()) }
     val commandFocus = remember { FocusRequester() }
-    LaunchedEffect(answer) { if (answered != null) runCatching { commandFocus.requestFocus() } }
+    LaunchedEffect(answer) { if (answered != null) commandFocus.requestFocusIfAttached() }
     val ask = { if (!asking && request.text.isNotBlank()) onAsk(request.text.toString()) }
     val type = { if (command.text.isNotBlank()) onType(command.text.toString()) }
     val title = "Ask AI for a command"

@@ -164,10 +164,18 @@ private fun ApplicationScope.Katty(
         val hook = Thread({
             if (quitting.compareAndSet(false, true)) {
                 logger.info("Ended by the system: saving what quitting saves")
-                runCatching { flushWindow() }
-                runCatching { bridge.flushBoardWindow?.invoke() }
-                runCatching { persistence.flush() }
-                runCatching { registry.close() }
+                // Each is saved whatever the one before it did, an error too (a class that the bundle lacks is a LinkageError).
+                fun saving(what: String, save: () -> Unit) {
+                    try {
+                        save()
+                    } catch (e: Throwable) {
+                        logger.warn("Could not save {} at the end", what, e)
+                    }
+                }
+                saving("the window") { flushWindow() }
+                saving("the board window") { bridge.flushBoardWindow?.invoke() }
+                saving("the state") { persistence.flush() }
+                saving("the terminals") { registry.close() }
             }
         }, "katty-shutdown")
         Runtime.getRuntime().addShutdownHook(hook)
@@ -210,7 +218,15 @@ private fun ApplicationScope.Katty(
             onCheck = updater::checkNow,
             onDownload = updater::downloadAvailable,
             onRestart = { requestQuit(true) {} },
-            onOpen = { uri -> writer.launch(Dispatchers.IO) { runCatching { java.awt.Desktop.getDesktop().browse(uri) } } },
+            onOpen = { uri ->
+                writer.launch(Dispatchers.IO) {
+                    try {
+                        java.awt.Desktop.getDesktop().browse(uri)
+                    } catch (e: Exception) {
+                        logger.warn("Could not open {}", uri, e)
+                    }
+                }
+            },
             install = installer?.controls ?: InstallControls.NONE,
         )
     }

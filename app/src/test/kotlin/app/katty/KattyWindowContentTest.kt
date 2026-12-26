@@ -31,7 +31,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import app.katty.core.CursorShape
 import app.katty.core.EnvironmentFilter
 import app.katty.core.environmentNames
@@ -941,7 +941,7 @@ class KattyWindowContentTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Quit KaTTY?", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Cancel", useUnmergedTree = true).performClick()
         waitUntil(timeoutMillis = 5_000) { answer.isCompleted }
-        assertEquals(false, answer.getCompleted())
+        assertEquals(false, answer.await())
         onNodeWithText("Quit KaTTY?", useUnmergedTree = true).assertDoesNotExist()
     }
 }

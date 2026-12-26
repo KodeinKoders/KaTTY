@@ -5,8 +5,10 @@ package app.katty
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
@@ -33,13 +35,13 @@ class KeepWindowGeometryTest {
         directory.toFile().deleteRecursively()
     }
 
-    private fun awaitFile(what: String, condition: (WindowGeometry) -> Boolean) {
-        val deadline = System.nanoTime() + 10_000_000_000
-        while (System.nanoTime() < deadline) {
-            if (Files.exists(path) && condition(file.load())) return
-            Thread.sleep(20)
+    // Waits with the test's own wait, which runs the effects meanwhile: they run on the test's thread, which a sleep would hold.
+    private fun ComposeUiTest.awaitFile(what: String, condition: (WindowGeometry) -> Boolean) {
+        try {
+            waitUntil(timeoutMillis = 10_000) { Files.exists(path) && condition(file.load()) }
+        } catch (_: ComposeTimeoutException) {
+            assertTrue(Files.exists(path) && condition(file.load()), what)
         }
-        assertTrue(Files.exists(path) && condition(file.load()), what)
     }
 
     @Test

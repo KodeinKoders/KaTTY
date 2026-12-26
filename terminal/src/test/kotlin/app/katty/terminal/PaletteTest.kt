@@ -78,7 +78,7 @@ class PaletteTest {
             val ramp = generatePalette(theme).drop(232).map(::luminance)
 
             assertEquals(24, ramp.size)
-            ramp.zipWithNext { before, after -> assertTrue(after >= before, "$before then $after") }
+            ramp.zipWithNext().forEach { (before, after) -> assertTrue(after >= before, "$before then $after") }
         }
     }
 

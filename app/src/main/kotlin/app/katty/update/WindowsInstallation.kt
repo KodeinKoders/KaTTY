@@ -5,6 +5,7 @@ import app.katty.core.UpdateTarget
 import app.katty.core.UpdateUnavailable
 import org.slf4j.LoggerFactory
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -107,19 +108,22 @@ internal class WindowsInstallation(
     override fun failure(): InstallFailure? {
         val file = failedFile?.takeIf { Files.isRegularFile(it) } ?: return null
         val lines = runCatching { Files.readAllLines(file) }.getOrDefault(emptyList()).map(String::trim)
-        runCatching { Files.delete(file) }
+        deleteOrLog(file)
         val version = lines.getOrNull(0)?.let(AppVersion::parse)
         // That installer is not taken back: it would fail again at each quit.
-        if (version != null) installers().filter { it.second == version }.forEach { (path, _) -> runCatching { Files.delete(path) } }
+        if (version != null) installers().filter { it.second == version }.forEach { (path, _) -> deleteOrLog(path) }
         val what = if (version != null) "KaTTY $version" else "the new version"
         return InstallFailure(version, "$what could not be installed (msiexec ended with ${lines.getOrNull(1) ?: "an error"}): ${logs.resolve("install-msi.log")} says why")
     }
 
     override fun takeBack(current: AppVersion?): AppVersion? {
         val updates = installed?.updates ?: return null
-        runCatching {
+        // What a download that was stopped left.
+        try {
             Files.list(updates).use { files -> files.filter { it.fileName.toString().let { name -> name.startsWith("download-") || name.endsWith(".part") } }.toList() }
                 .forEach(Files::deleteIfExists)
+        } catch (e: Exception) {
+            logger.warn("Could not delete the downloads that were stopped", e)
         }
         val waiting = installers().sortedByDescending { it.second }
         val ready = waiting.firstOrNull()?.takeIf { (path, version) ->
@@ -128,7 +132,7 @@ internal class WindowsInstallation(
         }
         waiting.filter { it != ready }.forEach { (path, _) ->
             logger.info("Deleting {}: it is not a newer version that checks", path)
-            runCatching { Files.delete(path) }
+            deleteOrLog(path)
         }
         return ready?.second
     }
@@ -289,3 +293,12 @@ private val FINISH_WINDOWS = """
         Set-Content -LiteralPath ${'$'}env:KATTY_FAILED -Value @(${'$'}env:KATTY_VERSION, ${'$'}code)
     }
 """.trimIndent()
+
+/** Deletes [path], and says what it could not delete. */
+private fun deleteOrLog(path: Path) {
+    try {
+        Files.deleteIfExists(path)
+    } catch (e: IOException) {
+        logger.warn("Could not delete {}", path, e)
+    }
+}

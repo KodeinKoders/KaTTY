@@ -1,5 +1,6 @@
 package app.katty.screens
 
+import app.katty.ui.requestFocusIfAttached
 import app.katty.ui.ShortcutTooltip
 import java.awt.event.KeyEvent as Awt
 import androidx.compose.ui.input.key.nativeKeyCode
@@ -138,7 +139,7 @@ internal fun PaneView(spec: TerminalSpec, context: PaneContext, floating: Boolea
         if (focused && context.focusTerminals && handle != null && !hollow) {
             withFrameNanos { }
             val toFindBar = context.actions.finding == spec.id && context.actions.findQuery.isNotEmpty()
-            runCatching { if (toFindBar) findFocus.requestFocus() else handle.focus.requestFocus() }
+            (if (toFindBar) findFocus else handle.focus).requestFocusIfAttached()
         }
     }
 
@@ -312,7 +313,7 @@ internal fun PaneView(spec: TerminalSpec, context: PaneContext, floating: Boolea
                             session,
                             onClose = {
                                 context.actions.onFindClosed(spec.id)
-                                runCatching { handle.focus.requestFocus() }
+                                handle.focus.requestFocusIfAttached()
                             },
                             modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
                             initialQuery = context.actions.findQuery,

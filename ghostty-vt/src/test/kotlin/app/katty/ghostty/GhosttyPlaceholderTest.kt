@@ -55,10 +55,10 @@ class GhosttyPlaceholderTest {
         val cell = firstRow().cells!![0]
 
         assertEquals(200, cell.placeholder!!.imageIdLow)
-        assertEquals(0, cell.placeholder!!.placementId, "No underline color: no placement")
-        assertEquals(2, cell.placeholder!!.row)
-        assertEquals(3, cell.placeholder!!.col)
-        assertNull(cell.placeholder!!.high)
+        assertEquals(0, cell.placeholder.placementId, "No underline color: no placement")
+        assertEquals(2, cell.placeholder.row)
+        assertEquals(3, cell.placeholder.col)
+        assertNull(cell.placeholder.high)
     }
 
     @Test
@@ -75,7 +75,7 @@ class GhosttyPlaceholderTest {
         val cell = firstRow().cells!![0]
 
         assertNull(cell.placeholder!!.row, "U+0301 is not in the list")
-        assertEquals(1, cell.placeholder!!.col)
+        assertEquals(1, cell.placeholder.col)
     }
 
     @Test

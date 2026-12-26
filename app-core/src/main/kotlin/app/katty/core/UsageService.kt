@@ -517,7 +517,8 @@ public class OmpUsageSource internal constructor(
     override suspend fun read(environment: EnvironmentChange): UsageReading? = read(environment, SpendOptions.NONE)
 
     override suspend fun read(environment: EnvironmentChange, options: SpendOptions): UsageReading? = withContext(Dispatchers.IO) {
-        runner.run(listOf(executable.toString(), "stats", "-j"), directory, TIMEOUT_MS, environment)?.takeIf { it.exitCode == 0 } ?: return@withContext null
+        val sync = runner.run(listOf(executable.toString(), "stats", "-j"), directory, TIMEOUT_MS, environment)
+        if (sync?.exitCode != 0) return@withContext null
         val spend = SqliteDatabase.read(database) { db ->
             spendPeriods(clock(), zone, options).map { (label, since) ->
                 UsageSpend(label, db.query("SELECT COALESCE(SUM(cost_total), 0) FROM messages WHERE timestamp >= ?", since) { it.double(0) ?: 0.0 }.first())

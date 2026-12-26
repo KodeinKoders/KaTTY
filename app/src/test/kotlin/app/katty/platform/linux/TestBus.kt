@@ -47,7 +47,15 @@ internal class TestBus : AutoCloseable {
     fun service(name: String): DBusConnection = connect().apply { requestBusName(name) }
 
     override fun close() {
-        synchronized(connections) { connections.forEach { runCatching { it.close() } } }
+        synchronized(connections) {
+            for (connection in connections) {
+                try {
+                    connection.close()
+                } catch (_: Exception) {
+                    // Closed already, with its bus: what is left of it goes with the daemon.
+                }
+            }
+        }
         daemon?.destroy()
         daemon?.waitFor(5, TimeUnit.SECONDS)
         config.delete()

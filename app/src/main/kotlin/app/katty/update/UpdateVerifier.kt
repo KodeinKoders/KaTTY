@@ -40,15 +40,15 @@ internal open class UpdateVerifier(
         check(dmg, listOf("codesign", "--verify", "-R=$requirement", dmg.toString()), "the disk image is not signed by Kodein")
         val mount = Files.createTempDirectory("katty-update-")
         try {
-            run(listOf("hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount.toString(), dmg.toString()))
-                .takeIf { it.first == 0 } ?: throw UpdateRejected("the disk image cannot be opened")
+            val attached = run(listOf("hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount.toString(), dmg.toString()))
+            if (attached.first != 0) throw UpdateRejected("the disk image cannot be opened")
             try {
                 val app = mount.resolve("KaTTY.app")
                 if (!Files.isDirectory(app)) throw UpdateRejected("the disk image has no KaTTY.app")
                 verifyApp(app, expected)
                 deleteRecursively(staged)
-                run(listOf("ditto", app.toString(), staged.toString()), timeoutMs = 10 * 60_000L)
-                    .takeIf { it.first == 0 } ?: throw UpdateRejected("the new version cannot be copied next to the application")
+                val copied = run(listOf("ditto", app.toString(), staged.toString()), timeoutMs = 10 * 60_000L)
+                if (copied.first != 0) throw UpdateRejected("the new version cannot be copied next to the application")
             } finally {
                 run(listOf("hdiutil", "detach", "-force", mount.toString()))
             }
