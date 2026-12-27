@@ -747,14 +747,17 @@ public class GhosttyTerminal private constructor(
      * A reference to where the cursor is, which follows its row as the terminal scrolls, reflows and prunes. It has to be closed, and
      * as long as the terminal is not: see [GhosttyTrackedRef].
      */
-    public fun trackCursor(): GhosttyTrackedRef {
+    public fun trackCursor(): GhosttyTrackedRef = trackCell(cursorColumn, cursorRow)
+
+    /** A reference to the cell at [column] and [row] of the screen, from 0, as [trackCursor] makes one to the cell of the cursor. */
+    public fun trackCell(column: Int, row: Int): GhosttyTrackedRef {
         requireOpen()
         return Arena.ofConfined().use { arena ->
             val point = arena.allocate(GhosttyPoint.layout())
             GhosttyPoint.tag(point, GhosttyVt.GHOSTTY_POINT_TAG_ACTIVE())
             val coordinate = GhosttyPointValue.coordinate(GhosttyPoint.value(point))
-            GhosttyPointCoordinate.x(coordinate, getUInt16(GhosttyVt.GHOSTTY_TERMINAL_DATA_CURSOR_X()).toShort())
-            GhosttyPointCoordinate.y(coordinate, getUInt16(GhosttyVt.GHOSTTY_TERMINAL_DATA_CURSOR_Y()))
+            GhosttyPointCoordinate.x(coordinate, column.toShort())
+            GhosttyPointCoordinate.y(coordinate, row)
             val out = arena.allocate(ValueLayout.ADDRESS)
             checkResult(GhosttyVt.ghostty_terminal_grid_ref_track(handle, point, out), "ghostty_terminal_grid_ref_track")
             GhosttyTrackedRef(out.get(ValueLayout.ADDRESS, 0))
@@ -764,7 +767,7 @@ public class GhosttyTerminal private constructor(
     /**
      * Where [ref] is, in the rows of the whole screen: [GhosttyScreenPoint.y] is 0 at the top of the history, which is what
      * [GhosttyScrollbar.offset] counts from, so the row of the viewport is `y - offset`, and a row above or below it is known as such. `null`
-     * when it is gone, or on the other screen than the one that is shown.
+     * when it is gone. The rows are the ones of the screen that [ref] is on, the primary or the alternate, whichever is shown.
      */
     public fun screenPoint(ref: GhosttyTrackedRef): GhosttyScreenPoint? {
         requireOpen()
@@ -775,6 +778,82 @@ public class GhosttyTerminal private constructor(
             if (result == GhosttyVt.GHOSTTY_NO_VALUE()) return@use null
             checkResult(result, "ghostty_tracked_grid_ref_point")
             GhosttyScreenPoint(GhosttyPointCoordinate.x(out).toInt() and 0xFFFF, GhosttyPointCoordinate.y(out).toLong() and 0xFFFFFFFFL)
+        }
+    }
+
+    /**
+     * Whether the cell at [ref] was written as a part of a prompt, or of what is typed at it, as the shell marked them (OSC 133). It is not any
+     * more once it is erased or once a program wrote over it, while [ref] keeps its value: erasing the screen leaves its rows where they are.
+     * `false` when [ref] is gone.
+     *
+     * The blank cell that a wide character leaves at the end of a row that it is too wide for has no mark, and a resize can put [ref] on it: it
+     * counts as the character's.
+     */
+    public fun isPromptCell(ref: GhosttyTrackedRef): Boolean = promptMark(ref) { arena, snapshot ->
+        val cell = arena.allocate(ValueLayout.JAVA_LONG)
+        checkResult(GhosttyVt.ghostty_grid_ref_cell(snapshot, cell), "ghostty_grid_ref_cell")
+        val out = arena.allocate(ValueLayout.JAVA_INT)
+        fun get(data: Int, name: String): Int {
+            checkResult(GhosttyVt.ghostty_cell_get(cell.get(ValueLayout.JAVA_LONG, 0), data, out), "ghostty_cell_get($name)")
+            return out.get(ValueLayout.JAVA_INT, 0)
+        }
+        get(GhosttyVt.GHOSTTY_CELL_DATA_SEMANTIC_CONTENT(), "SEMANTIC_CONTENT") != GhosttyVt.GHOSTTY_CELL_SEMANTIC_OUTPUT() ||
+            get(GhosttyVt.GHOSTTY_CELL_DATA_WIDE(), "WIDE") == GhosttyVt.GHOSTTY_CELL_WIDE_SPACER_HEAD()
+    }
+
+    /**
+     * Whether the row of [ref] is one of a prompt, as [isPromptCell] says of a cell: also a blank one, such as the empty line that a prompt starts
+     * with. It is not any more once the screen is erased, but it still is when only the text of the row is (EL). `false` when [ref] is gone.
+     */
+    public fun isPromptRow(ref: GhosttyTrackedRef): Boolean = promptMark(ref) { arena, snapshot ->
+        val row = arena.allocate(ValueLayout.JAVA_LONG)
+        checkResult(GhosttyVt.ghostty_grid_ref_row(snapshot, row), "ghostty_grid_ref_row")
+        val prompt = arena.allocate(ValueLayout.JAVA_INT)
+        checkResult(
+            GhosttyVt.ghostty_row_get(row.get(ValueLayout.JAVA_LONG, 0), GhosttyVt.GHOSTTY_ROW_DATA_SEMANTIC_PROMPT(), prompt),
+            "ghostty_row_get(SEMANTIC_PROMPT)",
+        )
+        prompt.get(ValueLayout.JAVA_INT, 0) != GhosttyVt.GHOSTTY_ROW_SEMANTIC_NONE()
+    }
+
+    /**
+     * The text of the cells from [ref] on, [count] at most and as far as the end of its row: empty for a blank one, `null` for the second cell of a
+     * wide character. It tells a row that a program wrote again as it was from one that it wrote something else on. None when [ref] is gone.
+     */
+    public fun cellsFrom(ref: GhosttyTrackedRef, count: Int): List<String?> {
+        val from = screenPoint(ref) ?: return emptyList()
+        return Arena.ofConfined().use { arena ->
+            (from.x until minOf(from.x + count, cols)).map { column -> cellText(arena, pointRef(arena, GhosttyVt.GHOSTTY_POINT_TAG_SCREEN(), column, from.y)) }
+        }
+    }
+
+    private fun cellText(arena: Arena, ref: MemorySegment): String? {
+        val size = arena.allocate(ValueLayout.JAVA_LONG)
+        var codepoints = arena.allocate(ValueLayout.JAVA_INT, CELL_CODEPOINTS)
+        var result = GhosttyVt.ghostty_grid_ref_graphemes(ref, codepoints, CELL_CODEPOINTS, size)
+        if (result == GhosttyVt.GHOSTTY_OUT_OF_SPACE()) {
+            val needed = size.get(ValueLayout.JAVA_LONG, 0)
+            codepoints = arena.allocate(ValueLayout.JAVA_INT, needed)
+            result = GhosttyVt.ghostty_grid_ref_graphemes(ref, codepoints, needed, size)
+        }
+        checkResult(result, "ghostty_grid_ref_graphemes")
+        val count = size.get(ValueLayout.JAVA_LONG, 0).toInt()
+        if (count > 0) return buildString { repeat(count) { appendCodePoint(codepoints.getAtIndex(ValueLayout.JAVA_INT, it.toLong())) } }
+
+        val cell = arena.allocate(ValueLayout.JAVA_LONG)
+        checkResult(GhosttyVt.ghostty_grid_ref_cell(ref, cell), "ghostty_grid_ref_cell")
+        val width = arena.allocate(ValueLayout.JAVA_INT)
+        checkResult(GhosttyVt.ghostty_cell_get(cell.get(ValueLayout.JAVA_LONG, 0), GhosttyVt.GHOSTTY_CELL_DATA_WIDE(), width), "ghostty_cell_get(WIDE)")
+        return if (width.get(ValueLayout.JAVA_INT, 0) == GhosttyVt.GHOSTTY_CELL_WIDE_SPACER_TAIL()) null else ""
+    }
+
+    private fun promptMark(ref: GhosttyTrackedRef, read: (Arena, MemorySegment) -> Boolean): Boolean {
+        requireOpen()
+        if (!ref.hasValue) return false
+        return Arena.ofConfined().use { arena ->
+            val snapshot = arena.allocate(GhosttyGridRef.layout())
+            checkResult(GhosttyVt.ghostty_tracked_grid_ref_snapshot(ref.handle, snapshot), "ghostty_tracked_grid_ref_snapshot")
+            read(arena, snapshot)
         }
     }
 
@@ -1526,6 +1605,9 @@ public class GhosttyTerminal private constructor(
         private const val FOCUS_REPORT_CAPACITY = 8L
         private const val CONTINUATION_MAX_BYTES = 64L * 1024
         private const val HYPERLINK_INITIAL_CAPACITY = 512L
+
+        // The code points of a cell are one, or a few with what combines with it. More are read in two calls.
+        private const val CELL_CODEPOINTS = 8L
 
         /**
          * A terminal that is what [snapshot] saved: its screens and their history, the cursor, the modes, the colors, the title and the

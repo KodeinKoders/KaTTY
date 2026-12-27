@@ -35,6 +35,7 @@ val notOnWindows = mapOf(
     "app.katty.terminal.TerminalSessionTest.closingReleasesThePtyAndWhatAsksForItMeanwhileGetsNothing" to "/dev/fd",
     "app.katty.terminal.TerminalSessionTest.aProgramGetsAUtf8LocaleWhenTheApplicationHasNone" to "Windows has no LANG",
     "app.katty.terminal.TerminalSessionTest.runsTheProgramInATerminalThatSupportsColors" to "tput and terminfo",
+    "app.katty.terminal.CommandMarksRedrawnTest.zshKeepsAndForgetsTheCommandsUnderATransientPrompt" to "zsh",
     "app.katty.terminal.CommandMarksTest.aCommandThatTheShellStoppedIsStoppedAndNotFailed" to "Windows stops no job",
     // Measured: the answer of libghostty never reaches the program, which ConPTY gives none of the OSC answers of the terminal.
     "app.katty.terminal.ProgramStatusTest.theTerminalAnswersTheQueryOfTheSupportOfTheProtocol" to "ConPTY does not pass OSC answers on",

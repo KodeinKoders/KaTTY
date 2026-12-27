@@ -913,7 +913,8 @@ public class TerminalSession private constructor(
 
     /**
      * The last command that the shell ran: its line, its exit code, when it started and ended. `null` when the shell marked none (OSC 133: see
-     * `shellIntegration` of [start]), and once it is forgotten (its rows erased, or 500 commands later).
+     * `shellIntegration` of [start]), and once it is forgotten (its rows erased after it ended, or gone from the history). One that erases
+     * its own line while it runs (`clear && make`) has no mark any more, and is still the last one.
      *
      * [TerminalEvent.CommandFinished] says that it ended, and comes from the mark of its end, inside the write, before its line is read (after the
      * write: see `CommandMarks.readCommandLines`). The two are under the lock that this takes: asked after the event, it has the line.

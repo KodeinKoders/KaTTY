@@ -376,6 +376,47 @@ class ShellIntegrationTest {
     @Test
     fun bashMarksTheCommandsWithTheirExitCodes() = marksTheCommandsWithTheirExitCodes("/bin/bash")
 
+    // What the user types to have an empty screen: the commands that were on it have no bar any more, and the next one has its own.
+    private fun clearForgetsTheCommands(shell: String) {
+        val directory = Files.createTempDirectory("katty-start").also { it.toFile().deleteOnExit() }
+        val session = start(shell, emptyHome(), directory)
+        fun marks(): List<String> = session.frames.value.commandMarks.map { "${it.command} ${it.top}..${it.bottom}" }
+        // The prompt alone, at the top: zsh's is "$" or "%", as the user is.
+        fun awaitAnEmptyScreen(after: String) = await("an empty screen after $after") {
+            session.atPrompt() && session.frames.value.let { frame -> frame.rowText(0) in listOf("$", "%", "#") && (1 until frame.rows.size).all { frame.rowText(it).isEmpty() } }
+        }
+        await("the first prompt") { session.atPrompt() }
+
+        session.typeAtThePrompt("echo one; echo two\r")
+        await("the mark of the first command") { session.atPrompt() && marks() == listOf("echo one; echo two 0..2") }
+        session.typeAtThePrompt("clear\r")
+        awaitAnEmptyScreen("clear")
+        assertEquals(emptyList(), marks(), "After clear")
+        assertEquals("clear" to 0, session.lastCommand()?.let { it.command to it.exitCode })
+
+        session.typeAtThePrompt("echo three\r")
+        await("the output of the command after clear") { session.atPrompt() && session.frames.value.rowText(1) == "three" && session.frames.value.rowText(2).isNotEmpty() }
+        assertEquals(listOf("echo three 0..1"), marks(), "The only one")
+        assertTrue(session.selectCommandOutput(session.frames.value.commandMarks.single().id))
+        assertEquals("three", session.selectedText())
+
+        session.typeAtThePrompt("\u000c")
+        awaitAnEmptyScreen("Ctrl-L")
+        assertEquals(emptyList(), marks(), "After Ctrl-L")
+
+        session.typeAtThePrompt("echo four\r")
+        await("the mark of the last command") { session.atPrompt() && marks() == listOf("echo four 0..1") }
+        session.clearScreen()
+        awaitAnEmptyScreen("⌘L")
+        assertEquals(emptyList(), marks(), "After ⌘L")
+    }
+
+    @Test
+    fun zshForgetsTheCommandsThatClearErased() = clearForgetsTheCommands("/bin/zsh")
+
+    @Test
+    fun bashForgetsTheCommandsThatClearErased() = clearForgetsTheCommands("/bin/bash")
+
     @Test
     fun zshSelectsTheOutputOfTheLastCommand() = selectsTheOutputOfTheLastCommand("/bin/zsh")
 

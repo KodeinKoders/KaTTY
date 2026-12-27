@@ -181,6 +181,63 @@ class GhosttyTerminalTextTest {
         }
     }
 
+    // Where a cell is a prompt's: at the start of the prompt, where what is typed starts, and at the start of the output.
+    private fun promptCells(vararg refs: GhosttyTrackedRef) = refs.map(terminal::isPromptCell)
+
+    @Test
+    fun theCellsOfAPromptAreThePromptsUntilTheyAreErasedOrWrittenOver() {
+        terminal.vtWrite("$esc]133;A$bel")
+        val prompt = terminal.trackCursor()
+        terminal.vtWrite("$ $esc]133;B$bel")
+        val input = terminal.trackCursor()
+        assertEquals(listOf(true, false), promptCells(prompt, input), "Nothing is typed yet")
+        terminal.vtWrite("ls\r\n$esc]133;C$bel")
+        val output = terminal.trackCursor()
+        terminal.vtWrite("one\r\n")
+        assertEquals(listOf(true, true, false), promptCells(prompt, input, output))
+
+        terminal.vtWrite("$esc[1;1HX")
+        assertEquals(listOf(false, true, false), promptCells(prompt, input, output), "A program wrote over the first cell")
+
+        // While a command runs, it erases the rows where they are: the references still have a value.
+        terminal.vtWrite("$esc[H$esc[2J")
+        assertTrue(input.hasValue)
+        assertEquals(listOf(false, false, false), promptCells(prompt, input, output))
+
+        listOf(prompt, input, output).forEach { it.close() }
+        assertFalse(terminal.isPromptCell(input), "It is gone")
+    }
+
+    @Test
+    fun theEmptyRowOfAPromptIsThePromptsUntilTheScreenIsErased() {
+        terminal.vtWrite("$esc]133;A$bel")
+        terminal.trackCursor().use { ref ->
+            terminal.vtWrite("\r\n$ ls\r\n$esc]133;C${bel}one\r\n")
+            assertFalse(terminal.isPromptCell(ref), "It is blank")
+            assertTrue(terminal.isPromptRow(ref))
+            terminal.trackCursor().use { output -> assertFalse(terminal.isPromptRow(output)) }
+
+            terminal.vtWrite("$esc[H$esc[2J")
+
+            assertTrue(ref.hasValue)
+            assertFalse(terminal.isPromptRow(ref))
+        }
+    }
+
+    @Test
+    fun theCharactersFromACellGoAsFarAsTheEndOfItsRow() {
+        terminal.vtWrite("ab c\r\n日e\u0301")
+        val refs = listOf(terminal.trackCell(1, 0), terminal.trackCell(0, 1), terminal.trackCell(terminal.cols - 2, 0))
+
+        // A blank cell is empty, a space that was written is not, and the second cell of a wide character is null.
+        assertEquals(listOf("b", " ", "c", ""), terminal.cellsFrom(refs[0], 4))
+        assertEquals(listOf("日", null, "e\u0301"), terminal.cellsFrom(refs[1], 3))
+        assertEquals(listOf<String?>("", ""), terminal.cellsFrom(refs[2], 16))
+
+        refs.forEach { it.close() }
+        assertEquals(emptyList(), terminal.cellsFrom(refs[0], 4), "It is gone")
+    }
+
     @Test
     fun theOutputOfACommandSurvivesTheScrollingOfItsRows() {
         command("seq", "a\r\nb\r\nc\r\n").use { ref ->
