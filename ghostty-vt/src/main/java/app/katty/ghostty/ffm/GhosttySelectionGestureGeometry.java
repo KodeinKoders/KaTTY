@@ -33,7 +33,7 @@ public class GhosttySelectionGestureGeometry {
         GhosttyVt.C_INT.withName("cell_width"),
         GhosttyVt.C_INT.withName("padding_left"),
         GhosttyVt.C_INT.withName("screen_height")
-    ).withName("$anon$386:9");
+    ).withName("$anon$361:9");
 
     /**
      * The layout of this struct

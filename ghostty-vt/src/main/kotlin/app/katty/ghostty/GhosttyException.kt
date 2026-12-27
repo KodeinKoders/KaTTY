@@ -17,6 +17,7 @@ internal fun checkResult(result: Int, operation: String) {
         GhosttyVt.GHOSTTY_INVALID_VALUE() -> "invalid value"
         GhosttyVt.GHOSTTY_OUT_OF_SPACE() -> "out of space"
         GhosttyVt.GHOSTTY_NO_VALUE() -> "no value"
+        GhosttyVt.GHOSTTY_UNSUPPORTED() -> "not supported by this build of the library"
         else -> "error $result"
     }
     throw GhosttyException(result, "$operation failed: $reason")

@@ -123,11 +123,10 @@ class CommandMarksEraseTest {
         // `clear && make`: its line is erased, and it goes on. The host is told of its end, and asks what it was.
         val session = shell(twoCommands + ready.replace("ready", "clear && make"), "\\r\\n$c", clearOnMacOs, "error\\r\\n", d(2) + ready)
 
-        // The screen that it erased is in the history, and what it writes next is on the row below.
-        assertEquals(listOf("clear && make 0..0"), session.awaitFrame { "error" in it.text() }.marks())
+        assertEquals(emptyList(), session.awaitFrame { "error" in it.text() }.marks())
         assertEquals("clear && make" to null, session.lastCommand()?.let { it.command to it.finishedAt })
 
-        assertEquals(listOf("clear && make 0..0"), session.ready().marks())
+        assertEquals(emptyList(), session.ready().marks())
         assertEquals("clear && make" to 2, session.lastCommand()?.let { it.command to it.exitCode })
     }
 
@@ -312,7 +311,8 @@ class CommandMarksEraseTest {
 
         session.scrollToTop()
 
-        assertEquals(listOf("ls 0..2", "date 3..4", "seq 5..11"), session.awaitFrame { it.scrollbar?.offset == 0L }.marks())
+        // Of `seq`, only what had scrolled out of the screen is left.
+        assertEquals(listOf("ls 0..2", "date 3..4", "seq 5..7"), session.awaitFrame { it.scrollbar?.offset == 0L }.marks())
     }
 
     @Test

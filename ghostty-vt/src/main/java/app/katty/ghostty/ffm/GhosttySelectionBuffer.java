@@ -31,7 +31,7 @@ public class GhosttySelectionBuffer {
         GhosttyVt.C_POINTER.withName("ptr"),
         GhosttyVt.C_LONG_LONG.withName("cap"),
         GhosttyVt.C_LONG_LONG.withName("len")
-    ).withName("$anon$129:9");
+    ).withName("$anon$142:9");
 
     /**
      * The layout of this struct

@@ -580,7 +580,8 @@ Your projects, workspaces and settings are kept in `~/Library/Application Suppor
 === On Windows
 
 * Windows 11, on an ARM64 or an x64 processor.
-* Git, to clone the sources: Zig brings what it links with, so nothing else is needed to build.
+* Git, to clone the sources.
+* The C++ build tools of Visual Studio, with the Windows SDK, to build libghostty-vt.
 
 [source,powershell]
 ----

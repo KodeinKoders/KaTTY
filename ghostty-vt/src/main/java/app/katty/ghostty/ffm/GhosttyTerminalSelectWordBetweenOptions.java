@@ -35,7 +35,7 @@ public class GhosttyTerminalSelectWordBetweenOptions {
         GhosttyGridRef.layout().withName("end"),
         GhosttyVt.C_POINTER.withName("boundary_codepoints"),
         GhosttyVt.C_LONG_LONG.withName("boundary_codepoints_len")
-    ).withName("$anon$176:9");
+    ).withName("$anon$193:9");
 
     /**
      * The layout of this struct

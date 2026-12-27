@@ -1,5 +1,6 @@
 package app.katty.ghostty
 
+import app.katty.ghostty.ffm.GhosttyString
 import app.katty.ghostty.ffm.GhosttyVt
 import java.lang.foreign.Arena
 import java.lang.foreign.MemorySegment
@@ -37,7 +38,7 @@ public class GhosttyKeyEncoder : AutoCloseable {
     public fun setOptionsFrom(terminal: GhosttyTerminal) {
         requireOpen()
         terminal.requireOpen()
-        GhosttyVt.ghostty_key_encoder_setopt_from_terminal(encoder, terminal.handle)
+        checkResult(GhosttyVt.ghostty_key_encoder_set_from_terminal(encoder, terminal.handle), "ghostty_key_encoder_set_from_terminal")
         setOptionAsAlt()
     }
 
@@ -48,7 +49,10 @@ public class GhosttyKeyEncoder : AutoCloseable {
         Arena.ofConfined().use { arena ->
             val value = arena.allocate(ValueLayout.JAVA_INT)
             value.set(ValueLayout.JAVA_INT, 0, GhosttyVt.GHOSTTY_OPTION_AS_ALT_TRUE())
-            GhosttyVt.ghostty_key_encoder_setopt(encoder, GhosttyVt.GHOSTTY_KEY_ENCODER_OPT_MACOS_OPTION_AS_ALT(), value)
+            checkResult(
+                GhosttyVt.ghostty_key_encoder_set(encoder, GhosttyVt.GHOSTTY_KEY_ENCODER_OPT_MACOS_OPTION_AS_ALT(), value),
+                "ghostty_key_encoder_set(MACOS_OPTION_AS_ALT)",
+            )
         }
     }
 
@@ -59,21 +63,22 @@ public class GhosttyKeyEncoder : AutoCloseable {
     public fun encode(keyEvent: GhosttyKeyEvent): ByteArray {
         requireOpen()
         return Arena.ofConfined().use { arena ->
-            GhosttyVt.ghostty_key_event_set_action(event, keyEvent.action.ordinal)
-            GhosttyVt.ghostty_key_event_set_key(event, keyEvent.key.code)
-            GhosttyVt.ghostty_key_event_set_mods(event, keyEvent.mods.bits.toShort())
-            GhosttyVt.ghostty_key_event_set_consumed_mods(event, keyEvent.consumedMods.bits.toShort())
-            GhosttyVt.ghostty_key_event_set_composing(event, keyEvent.composing)
-            GhosttyVt.ghostty_key_event_set_unshifted_codepoint(event, keyEvent.unshiftedCodepoint)
+            checkResult(GhosttyVt.ghostty_key_event_set_action(event, keyEvent.action.ordinal), "ghostty_key_event_set_action")
+            checkResult(GhosttyVt.ghostty_key_event_set_key(event, keyEvent.key.code), "ghostty_key_event_set_key")
+            checkResult(GhosttyVt.ghostty_key_event_set_mods(event, keyEvent.mods.bits.toShort()), "ghostty_key_event_set_mods")
+            checkResult(GhosttyVt.ghostty_key_event_set_consumed_mods(event, keyEvent.consumedMods.bits.toShort()), "ghostty_key_event_set_consumed_mods")
+            checkResult(GhosttyVt.ghostty_key_event_set_composing(event, keyEvent.composing), "ghostty_key_event_set_composing")
+            checkResult(GhosttyVt.ghostty_key_event_set_unshifted_codepoint(event, keyEvent.unshiftedCodepoint), "ghostty_key_event_set_unshifted_codepoint")
 
             // The event does not copy the text, it has to stay valid until the encoding is done.
             val text = keyEvent.text?.takeIf { it.isNotEmpty() }
-            if (text == null) {
-                GhosttyVt.ghostty_key_event_set_utf8(event, MemorySegment.NULL, 0)
-            } else {
+            val utf8 = arena.allocate(GhosttyString.layout())
+            if (text != null) {
                 val bytes = arena.allocateFrom(text)
-                GhosttyVt.ghostty_key_event_set_utf8(event, bytes, bytes.byteSize() - 1)
+                GhosttyString.ptr(utf8, bytes)
+                GhosttyString.len(utf8, bytes.byteSize() - 1)
             }
+            checkResult(GhosttyVt.ghostty_key_event_set_utf8(event, utf8), "ghostty_key_event_set_utf8")
 
             val written = arena.allocate(ValueLayout.JAVA_LONG)
             var buffer = arena.allocate(INITIAL_CAPACITY)

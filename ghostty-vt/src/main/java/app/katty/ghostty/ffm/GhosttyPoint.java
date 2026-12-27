@@ -30,7 +30,7 @@ public class GhosttyPoint {
         GhosttyVt.C_INT.withName("tag"),
         MemoryLayout.paddingLayout(4),
         GhosttyPointValue.layout().withName("value")
-    ).withName("$anon$80:9");
+    ).withName("$anon$97:9");
 
     /**
      * The layout of this struct

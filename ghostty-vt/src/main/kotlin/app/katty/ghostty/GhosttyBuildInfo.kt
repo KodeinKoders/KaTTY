@@ -17,7 +17,7 @@ public enum class GhosttyOptimizeMode {
  * How the loaded libghostty-vt was built.
  */
 public data class GhosttyBuildInfo(
-    /** For example `0.1.0-dev`. The library has no releases: this does not identify its commit. */
+    /** For example `1.1.0`: the version of the headers, which the build gives the library. This does not identify its commit. */
     public val version: String,
     public val optimizeMode: GhosttyOptimizeMode,
     public val simd: Boolean,

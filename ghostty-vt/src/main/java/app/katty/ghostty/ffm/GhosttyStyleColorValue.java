@@ -17,7 +17,6 @@ import static java.lang.foreign.MemoryLayout.PathElement.*;
  * union {
  *     GhosttyColorPaletteIndex palette;
  *     GhosttyColorRgb rgb;
- *     uint64_t _padding;
  * }
  * }
  */
@@ -29,9 +28,8 @@ public class GhosttyStyleColorValue {
 
     private static final GroupLayout $LAYOUT = MemoryLayout.unionLayout(
         GhosttyVt.C_CHAR.withName("palette"),
-        GhosttyColorRgb.layout().withName("rgb"),
-        GhosttyVt.C_LONG_LONG.withName("_padding")
-    ).withName("$anon$63:9");
+        GhosttyColorRgb.layout().withName("rgb")
+    ).withName("$anon$82:9");
 
     /**
      * The layout of this union
@@ -126,50 +124,6 @@ public class GhosttyStyleColorValue {
      */
     public static void rgb(MemorySegment union, MemorySegment fieldValue) {
         MemorySegment.copy(fieldValue, 0L, union, rgb$OFFSET, rgb$LAYOUT.byteSize());
-    }
-
-    private static final OfLong _padding$LAYOUT = (OfLong)$LAYOUT.select(groupElement("_padding"));
-
-    /**
-     * Layout for field:
-     * {@snippet lang=c :
-     * uint64_t _padding
-     * }
-     */
-    public static final OfLong _padding$layout() {
-        return _padding$LAYOUT;
-    }
-
-    private static final long _padding$OFFSET = $LAYOUT.byteOffset(groupElement("_padding"));
-
-    /**
-     * Offset for field:
-     * {@snippet lang=c :
-     * uint64_t _padding
-     * }
-     */
-    public static final long _padding$offset() {
-        return _padding$OFFSET;
-    }
-
-    /**
-     * Getter for field:
-     * {@snippet lang=c :
-     * uint64_t _padding
-     * }
-     */
-    public static long _padding(MemorySegment union) {
-        return union.get(_padding$LAYOUT, _padding$OFFSET);
-    }
-
-    /**
-     * Setter for field:
-     * {@snippet lang=c :
-     * uint64_t _padding
-     * }
-     */
-    public static void _padding(MemorySegment union, long fieldValue) {
-        union.set(_padding$LAYOUT, _padding$OFFSET, fieldValue);
     }
 
     /**

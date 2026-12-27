@@ -12,9 +12,6 @@ import app.katty.ghostty.ffm.GhosttyDeviceAttributesPrimary
 import app.katty.ghostty.ffm.GhosttyDeviceAttributesSecondary
 import app.katty.ghostty.ffm.GhosttyDeviceAttributesTertiary
 import app.katty.ghostty.ffm.GhosttyColorRgb
-import app.katty.ghostty.ffm.GhosttyFormatterScreenExtra
-import app.katty.ghostty.ffm.GhosttyFormatterTerminalExtra
-import app.katty.ghostty.ffm.GhosttyFormatterTerminalOptions
 import app.katty.ghostty.ffm.GhosttyGridRef
 import app.katty.ghostty.ffm.GhosttyKittyGraphicsPlacementRenderInfo
 import app.katty.ghostty.ffm.GhosttyPoint
@@ -47,7 +44,6 @@ import app.katty.ghostty.ffm.GhosttyTerminalResetFn
 import app.katty.ghostty.ffm.GhosttyTerminalScrollViewport
 import app.katty.ghostty.ffm.GhosttyTerminalScrollViewportValue
 import app.katty.ghostty.ffm.GhosttyTerminalScrollbar
-import app.katty.ghostty.ffm.GhosttyTerminalSelectionFormatOptions
 import app.katty.ghostty.ffm.GhosttyTerminalSemanticPrompt
 import app.katty.ghostty.ffm.GhosttyTerminalSemanticPromptFn
 import app.katty.ghostty.ffm.GhosttyTerminalSizeFn
@@ -82,8 +78,8 @@ private const val WRITE_BUFFER_BYTES = 64L * 1024
  * default is that it does not, and most programs, shells included, never ask for it.
  * @param scrollbackMaxBytes How much memory the history may take, about: libghostty prunes by pages, so it is
  * somewhat more. `null` keeps libghostty's own limit.
- * @param imageStorageLimitBytes How much memory the images of the Kitty graphics protocol may take. Without a limit
- * the terminal does not store images: the protocol is off. `null` leaves it off.
+ * @param imageStorageLimitBytes How much memory the images of the Kitty graphics protocol may take. `0` turns
+ * the protocol off, and `null` keeps libghostty's own limit, 10 MB.
  * @param defaultCursorStyle The shape of the cursor until a program sets one (DECSCUSR), and when it resets it: libghostty's own is
  * the block. Not [GhosttyCursorStyle.BLOCK_HOLLOW], which is how an unfocused block is drawn and not a style that a program sets.
  */
@@ -349,22 +345,22 @@ public class GhosttyTerminal private constructor(
             val behavior = arena.allocate(GhosttyTerminalScrollViewport.layout())
             val value = GhosttyTerminalScrollViewport.value(behavior)
             when (to) {
-                GhosttyScrollViewport.Top -> GhosttyTerminalScrollViewport.tag(behavior, GhosttyVt.GHOSTTY_SCROLL_VIEWPORT_TOP())
-                GhosttyScrollViewport.Bottom -> GhosttyTerminalScrollViewport.tag(behavior, GhosttyVt.GHOSTTY_SCROLL_VIEWPORT_BOTTOM())
+                GhosttyScrollViewport.Top -> GhosttyTerminalScrollViewport.tag(behavior, GhosttyVt.GHOSTTY_TERMINAL_SCROLL_VIEWPORT_TOP())
+                GhosttyScrollViewport.Bottom -> GhosttyTerminalScrollViewport.tag(behavior, GhosttyVt.GHOSTTY_TERMINAL_SCROLL_VIEWPORT_BOTTOM())
                 is GhosttyScrollViewport.Delta -> {
-                    GhosttyTerminalScrollViewport.tag(behavior, GhosttyVt.GHOSTTY_SCROLL_VIEWPORT_DELTA())
+                    GhosttyTerminalScrollViewport.tag(behavior, GhosttyVt.GHOSTTY_TERMINAL_SCROLL_VIEWPORT_DELTA())
                     GhosttyTerminalScrollViewportValue.delta(value, to.rows)
                 }
                 is GhosttyScrollViewport.DeltaPrompt -> {
-                    GhosttyTerminalScrollViewport.tag(behavior, GhosttyVt.GHOSTTY_SCROLL_VIEWPORT_DELTA_PROMPT())
+                    GhosttyTerminalScrollViewport.tag(behavior, GhosttyVt.GHOSTTY_TERMINAL_SCROLL_VIEWPORT_DELTA_PROMPT())
                     GhosttyTerminalScrollViewportValue.delta_prompt(value, to.prompts)
                 }
                 is GhosttyScrollViewport.Row -> {
-                    GhosttyTerminalScrollViewport.tag(behavior, GhosttyVt.GHOSTTY_SCROLL_VIEWPORT_ROW())
+                    GhosttyTerminalScrollViewport.tag(behavior, GhosttyVt.GHOSTTY_TERMINAL_SCROLL_VIEWPORT_ROW())
                     GhosttyTerminalScrollViewportValue.row(value, to.row)
                 }
             }
-            GhosttyVt.ghostty_terminal_scroll_viewport(handle, behavior)
+            checkResult(GhosttyVt.ghostty_terminal_scroll_viewport(handle, behavior), "ghostty_terminal_scroll_viewport")
         }
     }
 
@@ -507,7 +503,7 @@ public class GhosttyTerminal private constructor(
     private fun imageGeneration(arena: Arena, image: MemorySegment): Long {
         val out = arena.allocate(ValueLayout.JAVA_LONG)
         checkResult(
-            GhosttyVt.ghostty_kitty_graphics_image_get(image, GhosttyVt.GHOSTTY_KITTY_IMAGE_DATA_GENERATION(), out),
+            GhosttyVt.ghostty_kitty_graphics_image_get(image, GhosttyVt.GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_GENERATION(), out),
             "ghostty_kitty_graphics_image_get(GENERATION)",
         )
         return out.get(ValueLayout.JAVA_LONG, 0)
@@ -529,25 +525,20 @@ public class GhosttyTerminal private constructor(
                 return out.get(ValueLayout.JAVA_INT, 0)
             }
 
-            val pointer = arena.allocate(ValueLayout.ADDRESS)
-            val result = GhosttyVt.ghostty_kitty_graphics_image_get(image, GhosttyVt.GHOSTTY_KITTY_IMAGE_DATA_DATA_PTR(), pointer)
+            // The pointer and the length at once: borrowed from the terminal.
+            val pixels = arena.allocate(GhosttyString.layout())
+            val result = GhosttyVt.ghostty_kitty_graphics_image_get(image, GhosttyVt.GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS(), pixels)
             // The pixels are pending.
             if (result == GhosttyVt.GHOSTTY_NO_VALUE()) return@use null
-            checkResult(result, "ghostty_kitty_graphics_image_get(DATA_PTR)")
-            val length = arena.allocate(ValueLayout.JAVA_LONG)
-            checkResult(
-                GhosttyVt.ghostty_kitty_graphics_image_get(image, GhosttyVt.GHOSTTY_KITTY_IMAGE_DATA_DATA_LEN(), length),
-                "ghostty_kitty_graphics_image_get(DATA_LEN)",
-            )
-            val size = length.get(ValueLayout.JAVA_LONG, 0)
-            val bytes = pointer.get(ValueLayout.ADDRESS, 0).reinterpret(size).toArray(ValueLayout.JAVA_BYTE)
+            checkResult(result, "ghostty_kitty_graphics_image_get(PIXELS)")
+            val bytes = GhosttyString.ptr(pixels).reinterpret(GhosttyString.len(pixels)).toArray(ValueLayout.JAVA_BYTE)
 
             GhosttyImage(
                 id = id,
                 generation = imageGeneration(arena, image),
-                width = int(GhosttyVt.GHOSTTY_KITTY_IMAGE_DATA_WIDTH()),
-                height = int(GhosttyVt.GHOSTTY_KITTY_IMAGE_DATA_HEIGHT()),
-                format = when (int(GhosttyVt.GHOSTTY_KITTY_IMAGE_DATA_FORMAT())) {
+                width = int(GhosttyVt.GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_WIDTH()),
+                height = int(GhosttyVt.GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_HEIGHT()),
+                format = when (int(GhosttyVt.GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_FORMAT())) {
                     GhosttyVt.GHOSTTY_KITTY_IMAGE_FORMAT_RGB() -> GhosttyImageFormat.RGB
                     GhosttyVt.GHOSTTY_KITTY_IMAGE_FORMAT_GRAY_ALPHA() -> GhosttyImageFormat.GRAY_ALPHA
                     GhosttyVt.GHOSTTY_KITTY_IMAGE_FORMAT_GRAY() -> GhosttyImageFormat.GRAY
@@ -594,8 +585,13 @@ public class GhosttyTerminal private constructor(
      */
     public fun selectedText(format: GhosttyTextFormat = GhosttyTextFormat.PLAIN): String? {
         requireOpen()
-        // Not a selection of its own: the one of the terminal.
-        return formatSelection(MemorySegment.NULL, unwrap = true, format = format)
+        return Arena.ofConfined().use { arena ->
+            val selection = arena.allocate(GhosttySelection.layout())
+            val result = GhosttyVt.ghostty_terminal_get(handle, GhosttyVt.GHOSTTY_TERMINAL_DATA_SELECTION(), selection)
+            if (result == GhosttyVt.GHOSTTY_NO_VALUE()) return@use null
+            checkResult(result, "ghostty_terminal_get(SELECTION)")
+            formatSelection(selection, unwrap = true, format = format)
+        }
     }
 
     /**
@@ -615,13 +611,12 @@ public class GhosttyTerminal private constructor(
         require(firstColumn in 0 until cols) { "The column $firstColumn is not in the $cols columns of the terminal" }
         return Arena.ofConfined().use { arena ->
             val selection = arena.allocate(GhosttySelection.layout())
-            GhosttySelection.size(selection, GhosttySelection.layout().byteSize())
             GhosttySelection.rectangle(selection, false)
             val start = pointRef(arena, GhosttyVt.GHOSTTY_POINT_TAG_SCREEN(), firstColumn, first)
             val end = pointRef(arena, GhosttyVt.GHOSTTY_POINT_TAG_SCREEN(), cols - 1, last)
             MemorySegment.copy(start, 0, GhosttySelection.start(selection), 0, GhosttyGridRef.layout().byteSize())
             MemorySegment.copy(end, 0, GhosttySelection.end(selection), 0, GhosttyGridRef.layout().byteSize())
-            formatSelection(selection, unwrap) ?: ""
+            formatSelection(selection, unwrap)
         }
     }
 
@@ -629,43 +624,16 @@ public class GhosttyTerminal private constructor(
      * Everything that the active screen keeps, its history and the screen, as [format] says: what libghostty's formatter gives of the whole screen.
      * A soft-wrapped line is joined when [unwrap], and the blanks that end the lines are dropped.
      *
-     * Not a selection's text: in HTML, that writes the colors of the palette as CSS variables (`var(--vt-palette-1)`) that it does not define,
-     * which [palette] makes the formatter define first, in a `<style>` (in VT, as OSC 4 sequences, which set the palette of the terminal that
-     * reads them). Formatting a large history takes time: the caller holds what the terminal is written under for as long.
+     * In HTML the colors of the palette are CSS variables (`var(--vt-palette-1)`), which [palette] makes the formatter define first, in a
+     * `<style>` (in VT, as OSC 4 sequences, which set the palette of the terminal that reads them); without it they are not defined.
+     * Formatting a large history takes time: the caller holds what the terminal is written under for as long.
      */
     public fun formatAll(format: GhosttyTextFormat, unwrap: Boolean = true, palette: Boolean = false): String {
         requireOpen()
         return Arena.ofConfined().use { arena ->
-            val options = arena.allocate(GhosttyFormatterTerminalOptions.layout())
-            GhosttyFormatterTerminalOptions.size(options, GhosttyFormatterTerminalOptions.layout().byteSize())
-            GhosttyFormatterTerminalOptions.emit(options, format.emit())
-            GhosttyFormatterTerminalOptions.unwrap(options, unwrap)
-            GhosttyFormatterTerminalOptions.trim(options, true)
-            val extra = GhosttyFormatterTerminalOptions.extra(options)
-            GhosttyFormatterTerminalExtra.size(extra, GhosttyFormatterTerminalExtra.layout().byteSize())
-            GhosttyFormatterTerminalExtra.palette(extra, palette)
-            GhosttyFormatterScreenExtra.size(GhosttyFormatterTerminalExtra.screen(extra), GhosttyFormatterScreenExtra.layout().byteSize())
             // No selection: the whole screen, with its history.
-            GhosttyFormatterTerminalOptions.selection(options, MemorySegment.NULL)
-
-            val out = arena.allocate(ValueLayout.ADDRESS)
-            checkResult(GhosttyVt.ghostty_formatter_terminal_new(MemorySegment.NULL, out, handle, options), "ghostty_formatter_terminal_new")
-            val formatter = out.get(ValueLayout.ADDRESS, 0)
-            try {
-                val pointer = arena.allocate(ValueLayout.ADDRESS)
-                val length = arena.allocate(ValueLayout.JAVA_LONG)
-                checkResult(GhosttyVt.ghostty_formatter_format_alloc(formatter, MemorySegment.NULL, pointer, length), "ghostty_formatter_format_alloc")
-                val size = length.get(ValueLayout.JAVA_LONG, 0)
-                val buffer = pointer.get(ValueLayout.ADDRESS, 0)
-                if (size == 0L || buffer == MemorySegment.NULL) return@use ""
-                try {
-                    String(buffer.reinterpret(size).toArray(ValueLayout.JAVA_BYTE), Charsets.UTF_8)
-                } finally {
-                    GhosttyVt.ghostty_free(MemorySegment.NULL, buffer, size)
-                }
-            } finally {
-                GhosttyVt.ghostty_formatter_free(formatter)
-            }
+            val extras = if (palette) GhosttyVt.GHOSTTY_FORMATTER_EXTRA_PALETTE() else GhosttyVt.GHOSTTY_FORMATTER_EXTRAS_NONE()
+            formatText(arena, MemorySegment.NULL, unwrap, format, extras)
         }
     }
 
@@ -680,11 +648,10 @@ public class GhosttyTerminal private constructor(
         requireOpen()
         return Arena.ofConfined().use { arena ->
             val selection = arena.allocate(GhosttySelection.layout())
-            GhosttySelection.size(selection, GhosttySelection.layout().byteSize())
             val result = GhosttyVt.ghostty_terminal_select_all(handle, selection)
             if (result == GhosttyVt.GHOSTTY_NO_VALUE()) return@use ""
             checkResult(result, "ghostty_terminal_select_all")
-            formatSelection(selection, unwrap) ?: ""
+            formatSelection(selection, unwrap)
         }
     }
 
@@ -697,7 +664,6 @@ public class GhosttyTerminal private constructor(
         requireOpen()
         return Arena.ofConfined().use { arena ->
             val selection = arena.allocate(GhosttySelection.layout())
-            GhosttySelection.size(selection, GhosttySelection.layout().byteSize())
             val result = GhosttyVt.ghostty_terminal_select_all(handle, selection)
             if (result == GhosttyVt.GHOSTTY_NO_VALUE()) return@use false
             checkResult(result, "ghostty_terminal_select_all")
@@ -716,7 +682,6 @@ public class GhosttyTerminal private constructor(
         requireOpen()
         return Arena.ofConfined().use { arena ->
             val selection = arena.allocate(GhosttySelection.layout())
-            GhosttySelection.size(selection, GhosttySelection.layout().byteSize())
             val found = GhosttyVt.ghostty_terminal_get(handle, GhosttyVt.GHOSTTY_TERMINAL_DATA_SELECTION(), selection)
             if (found == GhosttyVt.GHOSTTY_NO_VALUE()) return@use false
             checkResult(found, "ghostty_terminal_get(SELECTION)")
@@ -866,10 +831,8 @@ public class GhosttyTerminal private constructor(
         if (!ref.hasValue) return null
         return Arena.ofConfined().use { arena ->
             val snapshot = arena.allocate(GhosttyGridRef.layout())
-            GhosttyGridRef.size(snapshot, GhosttyGridRef.layout().byteSize())
             checkResult(GhosttyVt.ghostty_tracked_grid_ref_snapshot(ref.handle, snapshot), "ghostty_tracked_grid_ref_snapshot")
             val selection = arena.allocate(GhosttySelection.layout())
-            GhosttySelection.size(selection, GhosttySelection.layout().byteSize())
             val result = GhosttyVt.ghostty_terminal_select_output(handle, snapshot, selection)
             if (result == GhosttyVt.GHOSTTY_NO_VALUE()) return@use null
             checkResult(result, "ghostty_terminal_select_output")
@@ -887,10 +850,8 @@ public class GhosttyTerminal private constructor(
         if (!ref.hasValue) return false
         return Arena.ofConfined().use { arena ->
             val snapshot = arena.allocate(GhosttyGridRef.layout())
-            GhosttyGridRef.size(snapshot, GhosttyGridRef.layout().byteSize())
             checkResult(GhosttyVt.ghostty_tracked_grid_ref_snapshot(ref.handle, snapshot), "ghostty_tracked_grid_ref_snapshot")
             val selection = arena.allocate(GhosttySelection.layout())
-            GhosttySelection.size(selection, GhosttySelection.layout().byteSize())
             val result = GhosttyVt.ghostty_terminal_select_output(handle, snapshot, selection)
             if (result == GhosttyVt.GHOSTTY_NO_VALUE()) return@use false
             checkResult(result, "ghostty_terminal_select_output")
@@ -899,31 +860,39 @@ public class GhosttyTerminal private constructor(
         }
     }
 
-    // The plain text of [selection], or of the terminal's own when it is NULL, which is `null` when there is none.
-    private fun formatSelection(selection: MemorySegment, unwrap: Boolean, format: GhosttyTextFormat = GhosttyTextFormat.PLAIN): String? =
-        Arena.ofConfined().use { arena ->
-            val options = arena.allocate(GhosttyTerminalSelectionFormatOptions.layout())
-            GhosttyTerminalSelectionFormatOptions.size(options, GhosttyTerminalSelectionFormatOptions.layout().byteSize())
-            GhosttyTerminalSelectionFormatOptions.emit(options, format.emit())
-            GhosttyTerminalSelectionFormatOptions.unwrap(options, unwrap)
-            GhosttyTerminalSelectionFormatOptions.trim(options, true)
-            GhosttyTerminalSelectionFormatOptions.selection(options, selection)
+    // The text of [selection], which has to be one: without one the formatter gives the whole screen.
+    private fun formatSelection(selection: MemorySegment, unwrap: Boolean, format: GhosttyTextFormat = GhosttyTextFormat.PLAIN): String =
+        Arena.ofConfined().use { arena -> formatText(arena, selection, unwrap, format, GhosttyVt.GHOSTTY_FORMATTER_EXTRAS_DEFAULT()) }
+
+    // What libghostty's formatter gives of [selection], or of the whole screen and its history when it is NULL, without the blanks that end
+    // the lines. [extras] is what it writes besides the text and its styles (GHOSTTY_FORMATTER_EXTRA_*).
+    private fun formatText(arena: Arena, selection: MemorySegment, unwrap: Boolean, format: GhosttyTextFormat, extras: Int): String {
+        val out = arena.allocate(ValueLayout.ADDRESS)
+        checkResult(GhosttyVt.ghostty_formatter_terminal_new(MemorySegment.NULL, out, handle), "ghostty_formatter_terminal_new")
+        val formatter = out.get(ValueLayout.ADDRESS, 0)
+        try {
+            fun set(option: Int, value: MemorySegment, name: String) =
+                checkResult(GhosttyVt.ghostty_formatter_set(formatter, option, value), "ghostty_formatter_set($name)")
+            set(GhosttyVt.GHOSTTY_FORMATTER_OPT_EMIT(), arena.allocateFrom(ValueLayout.JAVA_INT, format.emit()), "EMIT")
+            set(GhosttyVt.GHOSTTY_FORMATTER_OPT_UNWRAP(), arena.allocate(ValueLayout.JAVA_BOOLEAN).apply { set(ValueLayout.JAVA_BOOLEAN, 0, unwrap) }, "UNWRAP")
+            set(GhosttyVt.GHOSTTY_FORMATTER_OPT_EXTRAS(), arena.allocateFrom(ValueLayout.JAVA_INT, extras), "EXTRAS")
+            set(GhosttyVt.GHOSTTY_FORMATTER_OPT_SELECTION(), selection, "SELECTION")
 
             val pointer = arena.allocate(ValueLayout.ADDRESS)
             val length = arena.allocate(ValueLayout.JAVA_LONG)
-            val result = GhosttyVt.ghostty_terminal_selection_format_alloc(handle, MemorySegment.NULL, options, pointer, length)
-            if (result == GhosttyVt.GHOSTTY_NO_VALUE()) return@use null
-            checkResult(result, "ghostty_terminal_selection_format_alloc")
-
+            checkResult(GhosttyVt.ghostty_formatter_format_alloc(formatter, MemorySegment.NULL, pointer, length), "ghostty_formatter_format_alloc")
             val size = length.get(ValueLayout.JAVA_LONG, 0)
             val buffer = pointer.get(ValueLayout.ADDRESS, 0)
-            if (size == 0L || buffer == MemorySegment.NULL) return@use ""
+            if (size == 0L || buffer == MemorySegment.NULL) return ""
             try {
-                String(buffer.reinterpret(size).toArray(ValueLayout.JAVA_BYTE), Charsets.UTF_8)
+                return String(buffer.reinterpret(size).toArray(ValueLayout.JAVA_BYTE), Charsets.UTF_8)
             } finally {
                 GhosttyVt.ghostty_free(MemorySegment.NULL, buffer, size)
             }
+        } finally {
+            GhosttyVt.ghostty_formatter_free(formatter)
         }
+    }
 
     /**
      * What to write to the program for a paste of [text], according to the modes that it set: wrapped in the markers
@@ -1060,9 +1029,9 @@ public class GhosttyTerminal private constructor(
             value.set(
                 ValueLayout.JAVA_INT, 0,
                 when (style) {
-                    GhosttyCursorStyle.BAR -> GhosttyVt.GHOSTTY_TERMINAL_CURSOR_STYLE_BAR()
-                    GhosttyCursorStyle.UNDERLINE -> GhosttyVt.GHOSTTY_TERMINAL_CURSOR_STYLE_UNDERLINE()
-                    else -> GhosttyVt.GHOSTTY_TERMINAL_CURSOR_STYLE_BLOCK()
+                    GhosttyCursorStyle.BAR -> GhosttyVt.GHOSTTY_CURSOR_STYLE_BAR()
+                    GhosttyCursorStyle.UNDERLINE -> GhosttyVt.GHOSTTY_CURSOR_STYLE_UNDERLINE()
+                    else -> GhosttyVt.GHOSTTY_CURSOR_STYLE_BLOCK()
                 },
             )
             checkResult(
@@ -1590,7 +1559,6 @@ public class GhosttyTerminal private constructor(
         GhosttyPointCoordinate.y(coordinate, row.toInt())
 
         val ref = arena.allocate(GhosttyGridRef.layout())
-        GhosttyGridRef.size(ref, GhosttyGridRef.layout().byteSize())
         checkResult(GhosttyVt.ghostty_terminal_grid_ref(handle, point, ref), "ghostty_terminal_grid_ref")
         return ref
     }

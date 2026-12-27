@@ -31,7 +31,13 @@ public class GhosttyMouseEncoder : AutoCloseable {
             throw e
         }
         // A motion in the cell it was already reported in is not reported again.
-        setBoolean(GhosttyVt.GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL(), true)
+        try {
+            setBoolean(GhosttyVt.GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL(), true)
+        } catch (e: Throwable) {
+            GhosttyVt.ghostty_mouse_event_free(event)
+            GhosttyVt.ghostty_mouse_encoder_free(encoder)
+            throw e
+        }
     }
 
     /**
@@ -41,7 +47,7 @@ public class GhosttyMouseEncoder : AutoCloseable {
     public fun setOptionsFrom(terminal: GhosttyTerminal) {
         requireOpen()
         terminal.requireOpen()
-        GhosttyVt.ghostty_mouse_encoder_setopt_from_terminal(encoder, terminal.handle)
+        checkResult(GhosttyVt.ghostty_mouse_encoder_set_from_terminal(encoder, terminal.handle), "ghostty_mouse_encoder_set_from_terminal")
     }
 
     /**
@@ -58,7 +64,7 @@ public class GhosttyMouseEncoder : AutoCloseable {
             GhosttyMouseEncoderSize.screen_height(size, rows * cellHeightPx)
             GhosttyMouseEncoderSize.cell_width(size, cellWidthPx)
             GhosttyMouseEncoderSize.cell_height(size, cellHeightPx)
-            GhosttyVt.ghostty_mouse_encoder_setopt(encoder, GhosttyVt.GHOSTTY_MOUSE_ENCODER_OPT_SIZE(), size)
+            checkResult(GhosttyVt.ghostty_mouse_encoder_set(encoder, GhosttyVt.GHOSTTY_MOUSE_ENCODER_OPT_SIZE(), size), "ghostty_mouse_encoder_set(SIZE)")
         }
     }
 
@@ -73,18 +79,18 @@ public class GhosttyMouseEncoder : AutoCloseable {
         requireOpen()
         setBoolean(GhosttyVt.GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED(), anyButtonPressed)
         return Arena.ofConfined().use { arena ->
-            GhosttyVt.ghostty_mouse_event_set_action(event, mouseEvent.action.ordinal)
+            checkResult(GhosttyVt.ghostty_mouse_event_set_action(event, mouseEvent.action.ordinal), "ghostty_mouse_event_set_action")
             val button = mouseEvent.button
             if (button == null) {
-                GhosttyVt.ghostty_mouse_event_clear_button(event)
+                checkResult(GhosttyVt.ghostty_mouse_event_clear_button(event), "ghostty_mouse_event_clear_button")
             } else {
-                GhosttyVt.ghostty_mouse_event_set_button(event, button.ordinal)
+                checkResult(GhosttyVt.ghostty_mouse_event_set_button(event, button.ordinal), "ghostty_mouse_event_set_button")
             }
-            GhosttyVt.ghostty_mouse_event_set_mods(event, mouseEvent.mods.bits.toShort())
+            checkResult(GhosttyVt.ghostty_mouse_event_set_mods(event, mouseEvent.mods.bits.toShort()), "ghostty_mouse_event_set_mods")
             val position = arena.allocate(GhosttyMousePosition.layout())
             GhosttyMousePosition.x(position, mouseEvent.x)
             GhosttyMousePosition.y(position, mouseEvent.y)
-            GhosttyVt.ghostty_mouse_event_set_position(event, position)
+            checkResult(GhosttyVt.ghostty_mouse_event_set_position(event, position), "ghostty_mouse_event_set_position")
 
             val written = arena.allocate(ValueLayout.JAVA_LONG)
             var buffer = arena.allocate(INITIAL_CAPACITY)
@@ -102,7 +108,7 @@ public class GhosttyMouseEncoder : AutoCloseable {
     /** Forgets the cell of the last motion, so that the next one is reported. */
     public fun reset() {
         requireOpen()
-        GhosttyVt.ghostty_mouse_encoder_reset(encoder)
+        checkResult(GhosttyVt.ghostty_mouse_encoder_reset(encoder), "ghostty_mouse_encoder_reset")
     }
 
     override fun close() {
@@ -116,7 +122,7 @@ public class GhosttyMouseEncoder : AutoCloseable {
         Arena.ofConfined().use { arena ->
             val segment = arena.allocate(ValueLayout.JAVA_BOOLEAN)
             segment.set(ValueLayout.JAVA_BOOLEAN, 0, value)
-            GhosttyVt.ghostty_mouse_encoder_setopt(encoder, option, segment)
+            checkResult(GhosttyVt.ghostty_mouse_encoder_set(encoder, option, segment), "ghostty_mouse_encoder_set($option)")
         }
     }
 

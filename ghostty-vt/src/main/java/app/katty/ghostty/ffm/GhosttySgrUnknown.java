@@ -33,7 +33,7 @@ public class GhosttySgrUnknown {
         GhosttyVt.C_LONG_LONG.withName("full_len"),
         GhosttyVt.C_POINTER.withName("partial_ptr"),
         GhosttyVt.C_LONG_LONG.withName("partial_len")
-    ).withName("$anon$119:9");
+    ).withName("$anon$108:9");
 
     /**
      * The layout of this struct

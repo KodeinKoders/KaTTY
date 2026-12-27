@@ -563,7 +563,7 @@ public class TerminalSession private constructor(
     /**
      * A mouse button goes down to start selecting text, on the cell at [column] and [row] (fractional, from the top
      * left of the screen: see [MouseInput]). A double click selects the word under the pointer, and a triple click
-     * the line; a single click selects nothing yet and unselects what was selected. Selecting is the terminal's
+     * the whole line, its indentation included; a single click selects nothing yet and unselects what was selected. Selecting is the terminal's
      * own, and the program is told nothing: it is for the caller to decide which presses are for it.
      */
     public fun selectionPress(column: Float, row: Float): Unit = mutate {

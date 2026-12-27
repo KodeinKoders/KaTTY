@@ -30,7 +30,7 @@ public class GhosttySgrAttribute {
         GhosttyVt.C_INT.withName("tag"),
         MemoryLayout.paddingLayout(4),
         GhosttySgrAttributeValue.layout().withName("value")
-    ).withName("$anon$163:9");
+    ).withName("$anon$156:9");
 
     /**
      * The layout of this struct

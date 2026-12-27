@@ -31,7 +31,7 @@ public class GhosttyColorRgb {
         GhosttyVt.C_CHAR.withName("r"),
         GhosttyVt.C_CHAR.withName("g"),
         GhosttyVt.C_CHAR.withName("b")
-    ).withName("$anon$130:9");
+    ).withName("$anon$48:9");
 
     /**
      * The layout of this struct

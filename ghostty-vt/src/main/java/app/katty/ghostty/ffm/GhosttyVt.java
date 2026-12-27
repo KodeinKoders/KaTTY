@@ -18,14 +18,13 @@ public class GhosttyVt extends GhosttyVt_1 {
         // Should not be called directly
     }
 
-    private static class ghostty_key_encoder_setopt {
-        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
-            GhosttyVt.C_POINTER,
-            GhosttyVt.C_INT,
+    private static class ghostty_key_event_get_consumed_mods {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_SHORT,
             GhosttyVt.C_POINTER
         );
 
-        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_encoder_setopt");
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_event_get_consumed_mods");
 
         public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
     }
@@ -33,45 +32,45 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * void ghostty_key_encoder_setopt(GhosttyKeyEncoder encoder, GhosttyKeyEncoderOption option, const void *value)
+     * GhosttyMods ghostty_key_event_get_consumed_mods(GhosttyKeyEvent event)
      * }
      */
-    public static FunctionDescriptor ghostty_key_encoder_setopt$descriptor() {
-        return ghostty_key_encoder_setopt.DESC;
+    public static FunctionDescriptor ghostty_key_event_get_consumed_mods$descriptor() {
+        return ghostty_key_event_get_consumed_mods.DESC;
     }
 
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * void ghostty_key_encoder_setopt(GhosttyKeyEncoder encoder, GhosttyKeyEncoderOption option, const void *value)
+     * GhosttyMods ghostty_key_event_get_consumed_mods(GhosttyKeyEvent event)
      * }
      */
-    public static MethodHandle ghostty_key_encoder_setopt$handle() {
-        return ghostty_key_encoder_setopt.HANDLE;
+    public static MethodHandle ghostty_key_event_get_consumed_mods$handle() {
+        return ghostty_key_event_get_consumed_mods.HANDLE;
     }
 
     /**
      * Address for:
      * {@snippet lang=c :
-     * void ghostty_key_encoder_setopt(GhosttyKeyEncoder encoder, GhosttyKeyEncoderOption option, const void *value)
+     * GhosttyMods ghostty_key_event_get_consumed_mods(GhosttyKeyEvent event)
      * }
      */
-    public static MemorySegment ghostty_key_encoder_setopt$address() {
-        return ghostty_key_encoder_setopt.ADDR;
+    public static MemorySegment ghostty_key_event_get_consumed_mods$address() {
+        return ghostty_key_event_get_consumed_mods.ADDR;
     }
 
     /**
      * {@snippet lang=c :
-     * void ghostty_key_encoder_setopt(GhosttyKeyEncoder encoder, GhosttyKeyEncoderOption option, const void *value)
+     * GhosttyMods ghostty_key_event_get_consumed_mods(GhosttyKeyEvent event)
      * }
      */
-    public static void ghostty_key_encoder_setopt(MemorySegment encoder, int option, MemorySegment value) {
-        var mh$ = ghostty_key_encoder_setopt.HANDLE;
+    public static short ghostty_key_event_get_consumed_mods(MemorySegment event) {
+        var mh$ = ghostty_key_event_get_consumed_mods.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
-                traceDowncall("ghostty_key_encoder_setopt", encoder, option, value);
+                traceDowncall("ghostty_key_event_get_consumed_mods", event);
             }
-            mh$.invokeExact(encoder, option, value);
+            return (short)mh$.invokeExact(event);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -79,13 +78,14 @@ public class GhosttyVt extends GhosttyVt_1 {
         }
     }
 
-    private static class ghostty_key_encoder_setopt_from_terminal {
-        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
+    private static class ghostty_key_event_set_composing {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
             GhosttyVt.C_POINTER,
-            GhosttyVt.C_POINTER
+            GhosttyVt.C_BOOL
         );
 
-        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_encoder_setopt_from_terminal");
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_event_set_composing");
 
         public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
     }
@@ -93,45 +93,867 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * void ghostty_key_encoder_setopt_from_terminal(GhosttyKeyEncoder encoder, GhosttyTerminal terminal)
+     * GhosttyResult ghostty_key_event_set_composing(GhosttyKeyEvent event, _Bool composing)
      * }
      */
-    public static FunctionDescriptor ghostty_key_encoder_setopt_from_terminal$descriptor() {
-        return ghostty_key_encoder_setopt_from_terminal.DESC;
+    public static FunctionDescriptor ghostty_key_event_set_composing$descriptor() {
+        return ghostty_key_event_set_composing.DESC;
     }
 
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * void ghostty_key_encoder_setopt_from_terminal(GhosttyKeyEncoder encoder, GhosttyTerminal terminal)
+     * GhosttyResult ghostty_key_event_set_composing(GhosttyKeyEvent event, _Bool composing)
      * }
      */
-    public static MethodHandle ghostty_key_encoder_setopt_from_terminal$handle() {
-        return ghostty_key_encoder_setopt_from_terminal.HANDLE;
+    public static MethodHandle ghostty_key_event_set_composing$handle() {
+        return ghostty_key_event_set_composing.HANDLE;
     }
 
     /**
      * Address for:
      * {@snippet lang=c :
-     * void ghostty_key_encoder_setopt_from_terminal(GhosttyKeyEncoder encoder, GhosttyTerminal terminal)
+     * GhosttyResult ghostty_key_event_set_composing(GhosttyKeyEvent event, _Bool composing)
      * }
      */
-    public static MemorySegment ghostty_key_encoder_setopt_from_terminal$address() {
-        return ghostty_key_encoder_setopt_from_terminal.ADDR;
+    public static MemorySegment ghostty_key_event_set_composing$address() {
+        return ghostty_key_event_set_composing.ADDR;
     }
 
     /**
      * {@snippet lang=c :
-     * void ghostty_key_encoder_setopt_from_terminal(GhosttyKeyEncoder encoder, GhosttyTerminal terminal)
+     * GhosttyResult ghostty_key_event_set_composing(GhosttyKeyEvent event, _Bool composing)
      * }
      */
-    public static void ghostty_key_encoder_setopt_from_terminal(MemorySegment encoder, MemorySegment terminal) {
-        var mh$ = ghostty_key_encoder_setopt_from_terminal.HANDLE;
+    public static int ghostty_key_event_set_composing(MemorySegment event, boolean composing) {
+        var mh$ = ghostty_key_event_set_composing.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
-                traceDowncall("ghostty_key_encoder_setopt_from_terminal", encoder, terminal);
+                traceDowncall("ghostty_key_event_set_composing", event, composing);
             }
-            mh$.invokeExact(encoder, terminal);
+            return (int)mh$.invokeExact(event, composing);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class ghostty_key_event_get_composing {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_BOOL,
+            GhosttyVt.C_POINTER
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_event_get_composing");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * _Bool ghostty_key_event_get_composing(GhosttyKeyEvent event)
+     * }
+     */
+    public static FunctionDescriptor ghostty_key_event_get_composing$descriptor() {
+        return ghostty_key_event_get_composing.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * _Bool ghostty_key_event_get_composing(GhosttyKeyEvent event)
+     * }
+     */
+    public static MethodHandle ghostty_key_event_get_composing$handle() {
+        return ghostty_key_event_get_composing.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * _Bool ghostty_key_event_get_composing(GhosttyKeyEvent event)
+     * }
+     */
+    public static MemorySegment ghostty_key_event_get_composing$address() {
+        return ghostty_key_event_get_composing.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * _Bool ghostty_key_event_get_composing(GhosttyKeyEvent event)
+     * }
+     */
+    public static boolean ghostty_key_event_get_composing(MemorySegment event) {
+        var mh$ = ghostty_key_event_get_composing.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_key_event_get_composing", event);
+            }
+            return (boolean)mh$.invokeExact(event);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class ghostty_key_event_set_utf8 {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
+            GhosttyVt.C_POINTER,
+            GhosttyString.layout()
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_event_set_utf8");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_event_set_utf8(GhosttyKeyEvent event, GhosttyString utf8)
+     * }
+     */
+    public static FunctionDescriptor ghostty_key_event_set_utf8$descriptor() {
+        return ghostty_key_event_set_utf8.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_event_set_utf8(GhosttyKeyEvent event, GhosttyString utf8)
+     * }
+     */
+    public static MethodHandle ghostty_key_event_set_utf8$handle() {
+        return ghostty_key_event_set_utf8.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_event_set_utf8(GhosttyKeyEvent event, GhosttyString utf8)
+     * }
+     */
+    public static MemorySegment ghostty_key_event_set_utf8$address() {
+        return ghostty_key_event_set_utf8.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_event_set_utf8(GhosttyKeyEvent event, GhosttyString utf8)
+     * }
+     */
+    public static int ghostty_key_event_set_utf8(MemorySegment event, MemorySegment utf8) {
+        var mh$ = ghostty_key_event_set_utf8.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_key_event_set_utf8", event, utf8);
+            }
+            return (int)mh$.invokeExact(event, utf8);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class ghostty_key_event_get_utf8 {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyString.layout(),
+            GhosttyVt.C_POINTER
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_event_get_utf8");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * GhosttyString ghostty_key_event_get_utf8(GhosttyKeyEvent event)
+     * }
+     */
+    public static FunctionDescriptor ghostty_key_event_get_utf8$descriptor() {
+        return ghostty_key_event_get_utf8.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * GhosttyString ghostty_key_event_get_utf8(GhosttyKeyEvent event)
+     * }
+     */
+    public static MethodHandle ghostty_key_event_get_utf8$handle() {
+        return ghostty_key_event_get_utf8.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * GhosttyString ghostty_key_event_get_utf8(GhosttyKeyEvent event)
+     * }
+     */
+    public static MemorySegment ghostty_key_event_get_utf8$address() {
+        return ghostty_key_event_get_utf8.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * GhosttyString ghostty_key_event_get_utf8(GhosttyKeyEvent event)
+     * }
+     */
+    public static MemorySegment ghostty_key_event_get_utf8(SegmentAllocator allocator, MemorySegment event) {
+        var mh$ = ghostty_key_event_get_utf8.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_key_event_get_utf8", allocator, event);
+            }
+            return (MemorySegment)mh$.invokeExact(allocator, event);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class ghostty_key_event_set_unshifted_codepoint {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
+            GhosttyVt.C_POINTER,
+            GhosttyVt.C_INT
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_event_set_unshifted_codepoint");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_event_set_unshifted_codepoint(GhosttyKeyEvent event, uint32_t codepoint)
+     * }
+     */
+    public static FunctionDescriptor ghostty_key_event_set_unshifted_codepoint$descriptor() {
+        return ghostty_key_event_set_unshifted_codepoint.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_event_set_unshifted_codepoint(GhosttyKeyEvent event, uint32_t codepoint)
+     * }
+     */
+    public static MethodHandle ghostty_key_event_set_unshifted_codepoint$handle() {
+        return ghostty_key_event_set_unshifted_codepoint.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_event_set_unshifted_codepoint(GhosttyKeyEvent event, uint32_t codepoint)
+     * }
+     */
+    public static MemorySegment ghostty_key_event_set_unshifted_codepoint$address() {
+        return ghostty_key_event_set_unshifted_codepoint.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_event_set_unshifted_codepoint(GhosttyKeyEvent event, uint32_t codepoint)
+     * }
+     */
+    public static int ghostty_key_event_set_unshifted_codepoint(MemorySegment event, int codepoint) {
+        var mh$ = ghostty_key_event_set_unshifted_codepoint.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_key_event_set_unshifted_codepoint", event, codepoint);
+            }
+            return (int)mh$.invokeExact(event, codepoint);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class ghostty_key_event_get_unshifted_codepoint {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
+            GhosttyVt.C_POINTER
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_event_get_unshifted_codepoint");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * uint32_t ghostty_key_event_get_unshifted_codepoint(GhosttyKeyEvent event)
+     * }
+     */
+    public static FunctionDescriptor ghostty_key_event_get_unshifted_codepoint$descriptor() {
+        return ghostty_key_event_get_unshifted_codepoint.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * uint32_t ghostty_key_event_get_unshifted_codepoint(GhosttyKeyEvent event)
+     * }
+     */
+    public static MethodHandle ghostty_key_event_get_unshifted_codepoint$handle() {
+        return ghostty_key_event_get_unshifted_codepoint.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * uint32_t ghostty_key_event_get_unshifted_codepoint(GhosttyKeyEvent event)
+     * }
+     */
+    public static MemorySegment ghostty_key_event_get_unshifted_codepoint$address() {
+        return ghostty_key_event_get_unshifted_codepoint.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * uint32_t ghostty_key_event_get_unshifted_codepoint(GhosttyKeyEvent event)
+     * }
+     */
+    public static int ghostty_key_event_get_unshifted_codepoint(MemorySegment event) {
+        var mh$ = ghostty_key_event_get_unshifted_codepoint.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_key_event_get_unshifted_codepoint", event);
+            }
+            return (int)mh$.invokeExact(event);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class ghostty_key_event_set_win32 {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
+            GhosttyVt.C_POINTER,
+            GhosttyKeyEventWin32.layout()
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_event_set_win32");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_event_set_win32(GhosttyKeyEvent event, GhosttyKeyEventWin32 win32)
+     * }
+     */
+    public static FunctionDescriptor ghostty_key_event_set_win32$descriptor() {
+        return ghostty_key_event_set_win32.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_event_set_win32(GhosttyKeyEvent event, GhosttyKeyEventWin32 win32)
+     * }
+     */
+    public static MethodHandle ghostty_key_event_set_win32$handle() {
+        return ghostty_key_event_set_win32.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_event_set_win32(GhosttyKeyEvent event, GhosttyKeyEventWin32 win32)
+     * }
+     */
+    public static MemorySegment ghostty_key_event_set_win32$address() {
+        return ghostty_key_event_set_win32.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_event_set_win32(GhosttyKeyEvent event, GhosttyKeyEventWin32 win32)
+     * }
+     */
+    public static int ghostty_key_event_set_win32(MemorySegment event, MemorySegment win32) {
+        var mh$ = ghostty_key_event_set_win32.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_key_event_set_win32", event, win32);
+            }
+            return (int)mh$.invokeExact(event, win32);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class ghostty_key_event_get_win32 {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyKeyEventWin32.layout(),
+            GhosttyVt.C_POINTER
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_event_get_win32");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * GhosttyKeyEventWin32 ghostty_key_event_get_win32(GhosttyKeyEvent event)
+     * }
+     */
+    public static FunctionDescriptor ghostty_key_event_get_win32$descriptor() {
+        return ghostty_key_event_get_win32.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * GhosttyKeyEventWin32 ghostty_key_event_get_win32(GhosttyKeyEvent event)
+     * }
+     */
+    public static MethodHandle ghostty_key_event_get_win32$handle() {
+        return ghostty_key_event_get_win32.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * GhosttyKeyEventWin32 ghostty_key_event_get_win32(GhosttyKeyEvent event)
+     * }
+     */
+    public static MemorySegment ghostty_key_event_get_win32$address() {
+        return ghostty_key_event_get_win32.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * GhosttyKeyEventWin32 ghostty_key_event_get_win32(GhosttyKeyEvent event)
+     * }
+     */
+    public static MemorySegment ghostty_key_event_get_win32(SegmentAllocator allocator, MemorySegment event) {
+        var mh$ = ghostty_key_event_get_win32.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_key_event_get_win32", allocator, event);
+            }
+            return (MemorySegment)mh$.invokeExact(allocator, event);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+    /**
+     * {@snippet lang=c :
+     * typedef struct GhosttyKeyEncoderImpl *GhosttyKeyEncoder
+     * }
+     */
+    public static final AddressLayout GhosttyKeyEncoder = GhosttyVt.C_POINTER;
+    /**
+     * {@snippet lang=c :
+     * typedef uint8_t GhosttyKittyKeyFlags
+     * }
+     */
+    public static final OfByte GhosttyKittyKeyFlags = GhosttyVt.C_CHAR;
+    private static final int GHOSTTY_OPTION_AS_ALT_FALSE = (int)0L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_OPTION_AS_ALT_FALSE = 0
+     * }
+     */
+    public static int GHOSTTY_OPTION_AS_ALT_FALSE() {
+        return GHOSTTY_OPTION_AS_ALT_FALSE;
+    }
+    private static final int GHOSTTY_OPTION_AS_ALT_TRUE = (int)1L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_OPTION_AS_ALT_TRUE = 1
+     * }
+     */
+    public static int GHOSTTY_OPTION_AS_ALT_TRUE() {
+        return GHOSTTY_OPTION_AS_ALT_TRUE;
+    }
+    private static final int GHOSTTY_OPTION_AS_ALT_LEFT = (int)2L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_OPTION_AS_ALT_LEFT = 2
+     * }
+     */
+    public static int GHOSTTY_OPTION_AS_ALT_LEFT() {
+        return GHOSTTY_OPTION_AS_ALT_LEFT;
+    }
+    private static final int GHOSTTY_OPTION_AS_ALT_RIGHT = (int)3L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_OPTION_AS_ALT_RIGHT = 3
+     * }
+     */
+    public static int GHOSTTY_OPTION_AS_ALT_RIGHT() {
+        return GHOSTTY_OPTION_AS_ALT_RIGHT;
+    }
+    private static final int GHOSTTY_OPTION_AS_ALT_MAX_VALUE = (int)2147483647L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_OPTION_AS_ALT_MAX_VALUE = 2147483647
+     * }
+     */
+    public static int GHOSTTY_OPTION_AS_ALT_MAX_VALUE() {
+        return GHOSTTY_OPTION_AS_ALT_MAX_VALUE;
+    }
+    private static final int GHOSTTY_KEY_ENCODER_OPT_INVALID = (int)0L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_KEY_ENCODER_OPT_INVALID = 0
+     * }
+     */
+    public static int GHOSTTY_KEY_ENCODER_OPT_INVALID() {
+        return GHOSTTY_KEY_ENCODER_OPT_INVALID;
+    }
+    private static final int GHOSTTY_KEY_ENCODER_OPT_CURSOR_KEY_APPLICATION = (int)1L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_KEY_ENCODER_OPT_CURSOR_KEY_APPLICATION = 1
+     * }
+     */
+    public static int GHOSTTY_KEY_ENCODER_OPT_CURSOR_KEY_APPLICATION() {
+        return GHOSTTY_KEY_ENCODER_OPT_CURSOR_KEY_APPLICATION;
+    }
+    private static final int GHOSTTY_KEY_ENCODER_OPT_KEYPAD_KEY_APPLICATION = (int)2L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_KEY_ENCODER_OPT_KEYPAD_KEY_APPLICATION = 2
+     * }
+     */
+    public static int GHOSTTY_KEY_ENCODER_OPT_KEYPAD_KEY_APPLICATION() {
+        return GHOSTTY_KEY_ENCODER_OPT_KEYPAD_KEY_APPLICATION;
+    }
+    private static final int GHOSTTY_KEY_ENCODER_OPT_IGNORE_KEYPAD_WITH_NUMLOCK = (int)3L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_KEY_ENCODER_OPT_IGNORE_KEYPAD_WITH_NUMLOCK = 3
+     * }
+     */
+    public static int GHOSTTY_KEY_ENCODER_OPT_IGNORE_KEYPAD_WITH_NUMLOCK() {
+        return GHOSTTY_KEY_ENCODER_OPT_IGNORE_KEYPAD_WITH_NUMLOCK;
+    }
+    private static final int GHOSTTY_KEY_ENCODER_OPT_ALT_ESC_PREFIX = (int)4L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_KEY_ENCODER_OPT_ALT_ESC_PREFIX = 4
+     * }
+     */
+    public static int GHOSTTY_KEY_ENCODER_OPT_ALT_ESC_PREFIX() {
+        return GHOSTTY_KEY_ENCODER_OPT_ALT_ESC_PREFIX;
+    }
+    private static final int GHOSTTY_KEY_ENCODER_OPT_MODIFY_OTHER_KEYS_STATE_2 = (int)5L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_KEY_ENCODER_OPT_MODIFY_OTHER_KEYS_STATE_2 = 5
+     * }
+     */
+    public static int GHOSTTY_KEY_ENCODER_OPT_MODIFY_OTHER_KEYS_STATE_2() {
+        return GHOSTTY_KEY_ENCODER_OPT_MODIFY_OTHER_KEYS_STATE_2;
+    }
+    private static final int GHOSTTY_KEY_ENCODER_OPT_KITTY_FLAGS = (int)6L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_KEY_ENCODER_OPT_KITTY_FLAGS = 6
+     * }
+     */
+    public static int GHOSTTY_KEY_ENCODER_OPT_KITTY_FLAGS() {
+        return GHOSTTY_KEY_ENCODER_OPT_KITTY_FLAGS;
+    }
+    private static final int GHOSTTY_KEY_ENCODER_OPT_MACOS_OPTION_AS_ALT = (int)7L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_KEY_ENCODER_OPT_MACOS_OPTION_AS_ALT = 7
+     * }
+     */
+    public static int GHOSTTY_KEY_ENCODER_OPT_MACOS_OPTION_AS_ALT() {
+        return GHOSTTY_KEY_ENCODER_OPT_MACOS_OPTION_AS_ALT;
+    }
+    private static final int GHOSTTY_KEY_ENCODER_OPT_BACKARROW_KEY_MODE = (int)8L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_KEY_ENCODER_OPT_BACKARROW_KEY_MODE = 8
+     * }
+     */
+    public static int GHOSTTY_KEY_ENCODER_OPT_BACKARROW_KEY_MODE() {
+        return GHOSTTY_KEY_ENCODER_OPT_BACKARROW_KEY_MODE;
+    }
+    private static final int GHOSTTY_KEY_ENCODER_OPT_WIN32_INPUT = (int)9L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_KEY_ENCODER_OPT_WIN32_INPUT = 9
+     * }
+     */
+    public static int GHOSTTY_KEY_ENCODER_OPT_WIN32_INPUT() {
+        return GHOSTTY_KEY_ENCODER_OPT_WIN32_INPUT;
+    }
+    private static final int GHOSTTY_KEY_ENCODER_OPT_MAX_VALUE = (int)2147483647L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_KEY_ENCODER_OPT_MAX_VALUE = 2147483647
+     * }
+     */
+    public static int GHOSTTY_KEY_ENCODER_OPT_MAX_VALUE() {
+        return GHOSTTY_KEY_ENCODER_OPT_MAX_VALUE;
+    }
+
+    private static class ghostty_key_encoder_new {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
+            GhosttyVt.C_POINTER,
+            GhosttyVt.C_POINTER
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_encoder_new");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_encoder_new(const GhosttyAllocator *allocator, GhosttyKeyEncoder *encoder)
+     * }
+     */
+    public static FunctionDescriptor ghostty_key_encoder_new$descriptor() {
+        return ghostty_key_encoder_new.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_encoder_new(const GhosttyAllocator *allocator, GhosttyKeyEncoder *encoder)
+     * }
+     */
+    public static MethodHandle ghostty_key_encoder_new$handle() {
+        return ghostty_key_encoder_new.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_encoder_new(const GhosttyAllocator *allocator, GhosttyKeyEncoder *encoder)
+     * }
+     */
+    public static MemorySegment ghostty_key_encoder_new$address() {
+        return ghostty_key_encoder_new.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_encoder_new(const GhosttyAllocator *allocator, GhosttyKeyEncoder *encoder)
+     * }
+     */
+    public static int ghostty_key_encoder_new(MemorySegment allocator, MemorySegment encoder) {
+        var mh$ = ghostty_key_encoder_new.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_key_encoder_new", allocator, encoder);
+            }
+            return (int)mh$.invokeExact(allocator, encoder);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class ghostty_key_encoder_free {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
+            GhosttyVt.C_POINTER
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_encoder_free");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * void ghostty_key_encoder_free(GhosttyKeyEncoder encoder)
+     * }
+     */
+    public static FunctionDescriptor ghostty_key_encoder_free$descriptor() {
+        return ghostty_key_encoder_free.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * void ghostty_key_encoder_free(GhosttyKeyEncoder encoder)
+     * }
+     */
+    public static MethodHandle ghostty_key_encoder_free$handle() {
+        return ghostty_key_encoder_free.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * void ghostty_key_encoder_free(GhosttyKeyEncoder encoder)
+     * }
+     */
+    public static MemorySegment ghostty_key_encoder_free$address() {
+        return ghostty_key_encoder_free.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * void ghostty_key_encoder_free(GhosttyKeyEncoder encoder)
+     * }
+     */
+    public static void ghostty_key_encoder_free(MemorySegment encoder) {
+        var mh$ = ghostty_key_encoder_free.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_key_encoder_free", encoder);
+            }
+            mh$.invokeExact(encoder);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class ghostty_key_encoder_set {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
+            GhosttyVt.C_POINTER,
+            GhosttyVt.C_INT,
+            GhosttyVt.C_POINTER
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_encoder_set");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_encoder_set(GhosttyKeyEncoder encoder, GhosttyKeyEncoderOption option, const void *value)
+     * }
+     */
+    public static FunctionDescriptor ghostty_key_encoder_set$descriptor() {
+        return ghostty_key_encoder_set.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_encoder_set(GhosttyKeyEncoder encoder, GhosttyKeyEncoderOption option, const void *value)
+     * }
+     */
+    public static MethodHandle ghostty_key_encoder_set$handle() {
+        return ghostty_key_encoder_set.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_encoder_set(GhosttyKeyEncoder encoder, GhosttyKeyEncoderOption option, const void *value)
+     * }
+     */
+    public static MemorySegment ghostty_key_encoder_set$address() {
+        return ghostty_key_encoder_set.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_encoder_set(GhosttyKeyEncoder encoder, GhosttyKeyEncoderOption option, const void *value)
+     * }
+     */
+    public static int ghostty_key_encoder_set(MemorySegment encoder, int option, MemorySegment value) {
+        var mh$ = ghostty_key_encoder_set.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_key_encoder_set", encoder, option, value);
+            }
+            return (int)mh$.invokeExact(encoder, option, value);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class ghostty_key_encoder_set_from_terminal {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
+            GhosttyVt.C_POINTER,
+            GhosttyVt.C_POINTER
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_key_encoder_set_from_terminal");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_encoder_set_from_terminal(GhosttyKeyEncoder encoder, GhosttyTerminal terminal)
+     * }
+     */
+    public static FunctionDescriptor ghostty_key_encoder_set_from_terminal$descriptor() {
+        return ghostty_key_encoder_set_from_terminal.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_encoder_set_from_terminal(GhosttyKeyEncoder encoder, GhosttyTerminal terminal)
+     * }
+     */
+    public static MethodHandle ghostty_key_encoder_set_from_terminal$handle() {
+        return ghostty_key_encoder_set_from_terminal.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_encoder_set_from_terminal(GhosttyKeyEncoder encoder, GhosttyTerminal terminal)
+     * }
+     */
+    public static MemorySegment ghostty_key_encoder_set_from_terminal$address() {
+        return ghostty_key_encoder_set_from_terminal.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_key_encoder_set_from_terminal(GhosttyKeyEncoder encoder, GhosttyTerminal terminal)
+     * }
+     */
+    public static int ghostty_key_encoder_set_from_terminal(MemorySegment encoder, MemorySegment terminal) {
+        var mh$ = ghostty_key_encoder_set_from_terminal.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_key_encoder_set_from_terminal", encoder, terminal);
+            }
+            return (int)mh$.invokeExact(encoder, terminal);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -157,7 +979,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * GhosttyResult ghostty_key_encoder_encode(GhosttyKeyEncoder encoder, GhosttyKeyEvent event, char *out_buf, size_t out_buf_size, size_t *out_len)
+     * GhosttyResult ghostty_key_encoder_encode(GhosttyKeyEncoder encoder, GhosttyKeyEvent event, uint8_t *buf, size_t buf_len, size_t *out_written)
      * }
      */
     public static FunctionDescriptor ghostty_key_encoder_encode$descriptor() {
@@ -167,7 +989,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * GhosttyResult ghostty_key_encoder_encode(GhosttyKeyEncoder encoder, GhosttyKeyEvent event, char *out_buf, size_t out_buf_size, size_t *out_len)
+     * GhosttyResult ghostty_key_encoder_encode(GhosttyKeyEncoder encoder, GhosttyKeyEvent event, uint8_t *buf, size_t buf_len, size_t *out_written)
      * }
      */
     public static MethodHandle ghostty_key_encoder_encode$handle() {
@@ -177,7 +999,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Address for:
      * {@snippet lang=c :
-     * GhosttyResult ghostty_key_encoder_encode(GhosttyKeyEncoder encoder, GhosttyKeyEvent event, char *out_buf, size_t out_buf_size, size_t *out_len)
+     * GhosttyResult ghostty_key_encoder_encode(GhosttyKeyEncoder encoder, GhosttyKeyEvent event, uint8_t *buf, size_t buf_len, size_t *out_written)
      * }
      */
     public static MemorySegment ghostty_key_encoder_encode$address() {
@@ -186,16 +1008,16 @@ public class GhosttyVt extends GhosttyVt_1 {
 
     /**
      * {@snippet lang=c :
-     * GhosttyResult ghostty_key_encoder_encode(GhosttyKeyEncoder encoder, GhosttyKeyEvent event, char *out_buf, size_t out_buf_size, size_t *out_len)
+     * GhosttyResult ghostty_key_encoder_encode(GhosttyKeyEncoder encoder, GhosttyKeyEvent event, uint8_t *buf, size_t buf_len, size_t *out_written)
      * }
      */
-    public static int ghostty_key_encoder_encode(MemorySegment encoder, MemorySegment event, MemorySegment out_buf, long out_buf_size, MemorySegment out_len) {
+    public static int ghostty_key_encoder_encode(MemorySegment encoder, MemorySegment event, MemorySegment buf, long buf_len, MemorySegment out_written) {
         var mh$ = ghostty_key_encoder_encode.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
-                traceDowncall("ghostty_key_encoder_encode", encoder, event, out_buf, out_buf_size, out_len);
+                traceDowncall("ghostty_key_encoder_encode", encoder, event, buf, buf_len, out_written);
             }
-            return (int)mh$.invokeExact(encoder, event, out_buf, out_buf_size, out_len);
+            return (int)mh$.invokeExact(encoder, event, buf, buf_len, out_written);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -483,7 +1305,8 @@ public class GhosttyVt extends GhosttyVt_1 {
     }
 
     private static class ghostty_mouse_event_set_action {
-        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
             GhosttyVt.C_POINTER,
             GhosttyVt.C_INT
         );
@@ -496,7 +1319,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_action(GhosttyMouseEvent event, GhosttyMouseAction action)
+     * GhosttyResult ghostty_mouse_event_set_action(GhosttyMouseEvent event, GhosttyMouseAction action)
      * }
      */
     public static FunctionDescriptor ghostty_mouse_event_set_action$descriptor() {
@@ -506,7 +1329,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_action(GhosttyMouseEvent event, GhosttyMouseAction action)
+     * GhosttyResult ghostty_mouse_event_set_action(GhosttyMouseEvent event, GhosttyMouseAction action)
      * }
      */
     public static MethodHandle ghostty_mouse_event_set_action$handle() {
@@ -516,7 +1339,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Address for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_action(GhosttyMouseEvent event, GhosttyMouseAction action)
+     * GhosttyResult ghostty_mouse_event_set_action(GhosttyMouseEvent event, GhosttyMouseAction action)
      * }
      */
     public static MemorySegment ghostty_mouse_event_set_action$address() {
@@ -525,16 +1348,16 @@ public class GhosttyVt extends GhosttyVt_1 {
 
     /**
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_action(GhosttyMouseEvent event, GhosttyMouseAction action)
+     * GhosttyResult ghostty_mouse_event_set_action(GhosttyMouseEvent event, GhosttyMouseAction action)
      * }
      */
-    public static void ghostty_mouse_event_set_action(MemorySegment event, int action) {
+    public static int ghostty_mouse_event_set_action(MemorySegment event, int action) {
         var mh$ = ghostty_mouse_event_set_action.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
                 traceDowncall("ghostty_mouse_event_set_action", event, action);
             }
-            mh$.invokeExact(event, action);
+            return (int)mh$.invokeExact(event, action);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -603,7 +1426,8 @@ public class GhosttyVt extends GhosttyVt_1 {
     }
 
     private static class ghostty_mouse_event_set_button {
-        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
             GhosttyVt.C_POINTER,
             GhosttyVt.C_INT
         );
@@ -616,7 +1440,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_button(GhosttyMouseEvent event, GhosttyMouseButton button)
+     * GhosttyResult ghostty_mouse_event_set_button(GhosttyMouseEvent event, GhosttyMouseButton button)
      * }
      */
     public static FunctionDescriptor ghostty_mouse_event_set_button$descriptor() {
@@ -626,7 +1450,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_button(GhosttyMouseEvent event, GhosttyMouseButton button)
+     * GhosttyResult ghostty_mouse_event_set_button(GhosttyMouseEvent event, GhosttyMouseButton button)
      * }
      */
     public static MethodHandle ghostty_mouse_event_set_button$handle() {
@@ -636,7 +1460,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Address for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_button(GhosttyMouseEvent event, GhosttyMouseButton button)
+     * GhosttyResult ghostty_mouse_event_set_button(GhosttyMouseEvent event, GhosttyMouseButton button)
      * }
      */
     public static MemorySegment ghostty_mouse_event_set_button$address() {
@@ -645,16 +1469,16 @@ public class GhosttyVt extends GhosttyVt_1 {
 
     /**
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_button(GhosttyMouseEvent event, GhosttyMouseButton button)
+     * GhosttyResult ghostty_mouse_event_set_button(GhosttyMouseEvent event, GhosttyMouseButton button)
      * }
      */
-    public static void ghostty_mouse_event_set_button(MemorySegment event, int button) {
+    public static int ghostty_mouse_event_set_button(MemorySegment event, int button) {
         var mh$ = ghostty_mouse_event_set_button.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
                 traceDowncall("ghostty_mouse_event_set_button", event, button);
             }
-            mh$.invokeExact(event, button);
+            return (int)mh$.invokeExact(event, button);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -663,7 +1487,8 @@ public class GhosttyVt extends GhosttyVt_1 {
     }
 
     private static class ghostty_mouse_event_clear_button {
-        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
             GhosttyVt.C_POINTER
         );
 
@@ -675,7 +1500,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_clear_button(GhosttyMouseEvent event)
+     * GhosttyResult ghostty_mouse_event_clear_button(GhosttyMouseEvent event)
      * }
      */
     public static FunctionDescriptor ghostty_mouse_event_clear_button$descriptor() {
@@ -685,7 +1510,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_clear_button(GhosttyMouseEvent event)
+     * GhosttyResult ghostty_mouse_event_clear_button(GhosttyMouseEvent event)
      * }
      */
     public static MethodHandle ghostty_mouse_event_clear_button$handle() {
@@ -695,7 +1520,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Address for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_clear_button(GhosttyMouseEvent event)
+     * GhosttyResult ghostty_mouse_event_clear_button(GhosttyMouseEvent event)
      * }
      */
     public static MemorySegment ghostty_mouse_event_clear_button$address() {
@@ -704,16 +1529,16 @@ public class GhosttyVt extends GhosttyVt_1 {
 
     /**
      * {@snippet lang=c :
-     * void ghostty_mouse_event_clear_button(GhosttyMouseEvent event)
+     * GhosttyResult ghostty_mouse_event_clear_button(GhosttyMouseEvent event)
      * }
      */
-    public static void ghostty_mouse_event_clear_button(MemorySegment event) {
+    public static int ghostty_mouse_event_clear_button(MemorySegment event) {
         var mh$ = ghostty_mouse_event_clear_button.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
                 traceDowncall("ghostty_mouse_event_clear_button", event);
             }
-            mh$.invokeExact(event);
+            return (int)mh$.invokeExact(event);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -723,7 +1548,7 @@ public class GhosttyVt extends GhosttyVt_1 {
 
     private static class ghostty_mouse_event_get_button {
         public static final FunctionDescriptor DESC = FunctionDescriptor.of(
-            GhosttyVt.C_BOOL,
+            GhosttyVt.C_INT,
             GhosttyVt.C_POINTER,
             GhosttyVt.C_POINTER
         );
@@ -736,7 +1561,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * _Bool ghostty_mouse_event_get_button(GhosttyMouseEvent event, GhosttyMouseButton *out_button)
+     * GhosttyResult ghostty_mouse_event_get_button(GhosttyMouseEvent event, GhosttyMouseButton *out_button)
      * }
      */
     public static FunctionDescriptor ghostty_mouse_event_get_button$descriptor() {
@@ -746,7 +1571,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * _Bool ghostty_mouse_event_get_button(GhosttyMouseEvent event, GhosttyMouseButton *out_button)
+     * GhosttyResult ghostty_mouse_event_get_button(GhosttyMouseEvent event, GhosttyMouseButton *out_button)
      * }
      */
     public static MethodHandle ghostty_mouse_event_get_button$handle() {
@@ -756,7 +1581,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Address for:
      * {@snippet lang=c :
-     * _Bool ghostty_mouse_event_get_button(GhosttyMouseEvent event, GhosttyMouseButton *out_button)
+     * GhosttyResult ghostty_mouse_event_get_button(GhosttyMouseEvent event, GhosttyMouseButton *out_button)
      * }
      */
     public static MemorySegment ghostty_mouse_event_get_button$address() {
@@ -765,16 +1590,16 @@ public class GhosttyVt extends GhosttyVt_1 {
 
     /**
      * {@snippet lang=c :
-     * _Bool ghostty_mouse_event_get_button(GhosttyMouseEvent event, GhosttyMouseButton *out_button)
+     * GhosttyResult ghostty_mouse_event_get_button(GhosttyMouseEvent event, GhosttyMouseButton *out_button)
      * }
      */
-    public static boolean ghostty_mouse_event_get_button(MemorySegment event, MemorySegment out_button) {
+    public static int ghostty_mouse_event_get_button(MemorySegment event, MemorySegment out_button) {
         var mh$ = ghostty_mouse_event_get_button.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
                 traceDowncall("ghostty_mouse_event_get_button", event, out_button);
             }
-            return (boolean)mh$.invokeExact(event, out_button);
+            return (int)mh$.invokeExact(event, out_button);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -783,7 +1608,8 @@ public class GhosttyVt extends GhosttyVt_1 {
     }
 
     private static class ghostty_mouse_event_set_mods {
-        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
             GhosttyVt.C_POINTER,
             GhosttyVt.C_SHORT
         );
@@ -796,7 +1622,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_mods(GhosttyMouseEvent event, GhosttyMods mods)
+     * GhosttyResult ghostty_mouse_event_set_mods(GhosttyMouseEvent event, GhosttyMods mods)
      * }
      */
     public static FunctionDescriptor ghostty_mouse_event_set_mods$descriptor() {
@@ -806,7 +1632,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_mods(GhosttyMouseEvent event, GhosttyMods mods)
+     * GhosttyResult ghostty_mouse_event_set_mods(GhosttyMouseEvent event, GhosttyMods mods)
      * }
      */
     public static MethodHandle ghostty_mouse_event_set_mods$handle() {
@@ -816,7 +1642,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Address for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_mods(GhosttyMouseEvent event, GhosttyMods mods)
+     * GhosttyResult ghostty_mouse_event_set_mods(GhosttyMouseEvent event, GhosttyMods mods)
      * }
      */
     public static MemorySegment ghostty_mouse_event_set_mods$address() {
@@ -825,16 +1651,16 @@ public class GhosttyVt extends GhosttyVt_1 {
 
     /**
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_mods(GhosttyMouseEvent event, GhosttyMods mods)
+     * GhosttyResult ghostty_mouse_event_set_mods(GhosttyMouseEvent event, GhosttyMods mods)
      * }
      */
-    public static void ghostty_mouse_event_set_mods(MemorySegment event, short mods) {
+    public static int ghostty_mouse_event_set_mods(MemorySegment event, short mods) {
         var mh$ = ghostty_mouse_event_set_mods.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
                 traceDowncall("ghostty_mouse_event_set_mods", event, mods);
             }
-            mh$.invokeExact(event, mods);
+            return (int)mh$.invokeExact(event, mods);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -903,7 +1729,8 @@ public class GhosttyVt extends GhosttyVt_1 {
     }
 
     private static class ghostty_mouse_event_set_position {
-        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
             GhosttyVt.C_POINTER,
             GhosttyMousePosition.layout()
         );
@@ -916,7 +1743,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_position(GhosttyMouseEvent event, GhosttyMousePosition position)
+     * GhosttyResult ghostty_mouse_event_set_position(GhosttyMouseEvent event, GhosttyMousePosition position)
      * }
      */
     public static FunctionDescriptor ghostty_mouse_event_set_position$descriptor() {
@@ -926,7 +1753,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_position(GhosttyMouseEvent event, GhosttyMousePosition position)
+     * GhosttyResult ghostty_mouse_event_set_position(GhosttyMouseEvent event, GhosttyMousePosition position)
      * }
      */
     public static MethodHandle ghostty_mouse_event_set_position$handle() {
@@ -936,7 +1763,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Address for:
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_position(GhosttyMouseEvent event, GhosttyMousePosition position)
+     * GhosttyResult ghostty_mouse_event_set_position(GhosttyMouseEvent event, GhosttyMousePosition position)
      * }
      */
     public static MemorySegment ghostty_mouse_event_set_position$address() {
@@ -945,16 +1772,16 @@ public class GhosttyVt extends GhosttyVt_1 {
 
     /**
      * {@snippet lang=c :
-     * void ghostty_mouse_event_set_position(GhosttyMouseEvent event, GhosttyMousePosition position)
+     * GhosttyResult ghostty_mouse_event_set_position(GhosttyMouseEvent event, GhosttyMousePosition position)
      * }
      */
-    public static void ghostty_mouse_event_set_position(MemorySegment event, MemorySegment position) {
+    public static int ghostty_mouse_event_set_position(MemorySegment event, MemorySegment position) {
         var mh$ = ghostty_mouse_event_set_position.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
                 traceDowncall("ghostty_mouse_event_set_position", event, position);
             }
-            mh$.invokeExact(event, position);
+            return (int)mh$.invokeExact(event, position);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -1135,46 +1962,55 @@ public class GhosttyVt extends GhosttyVt_1 {
     public static int GHOSTTY_MOUSE_FORMAT_MAX_VALUE() {
         return GHOSTTY_MOUSE_FORMAT_MAX_VALUE;
     }
-    private static final int GHOSTTY_MOUSE_ENCODER_OPT_EVENT = (int)0L;
+    private static final int GHOSTTY_MOUSE_ENCODER_OPT_INVALID = (int)0L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_MOUSE_ENCODER_OPT_EVENT = 0
+     * enum <anonymous>.GHOSTTY_MOUSE_ENCODER_OPT_INVALID = 0
+     * }
+     */
+    public static int GHOSTTY_MOUSE_ENCODER_OPT_INVALID() {
+        return GHOSTTY_MOUSE_ENCODER_OPT_INVALID;
+    }
+    private static final int GHOSTTY_MOUSE_ENCODER_OPT_EVENT = (int)1L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_MOUSE_ENCODER_OPT_EVENT = 1
      * }
      */
     public static int GHOSTTY_MOUSE_ENCODER_OPT_EVENT() {
         return GHOSTTY_MOUSE_ENCODER_OPT_EVENT;
     }
-    private static final int GHOSTTY_MOUSE_ENCODER_OPT_FORMAT = (int)1L;
+    private static final int GHOSTTY_MOUSE_ENCODER_OPT_FORMAT = (int)2L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_MOUSE_ENCODER_OPT_FORMAT = 1
+     * enum <anonymous>.GHOSTTY_MOUSE_ENCODER_OPT_FORMAT = 2
      * }
      */
     public static int GHOSTTY_MOUSE_ENCODER_OPT_FORMAT() {
         return GHOSTTY_MOUSE_ENCODER_OPT_FORMAT;
     }
-    private static final int GHOSTTY_MOUSE_ENCODER_OPT_SIZE = (int)2L;
+    private static final int GHOSTTY_MOUSE_ENCODER_OPT_SIZE = (int)3L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_MOUSE_ENCODER_OPT_SIZE = 2
+     * enum <anonymous>.GHOSTTY_MOUSE_ENCODER_OPT_SIZE = 3
      * }
      */
     public static int GHOSTTY_MOUSE_ENCODER_OPT_SIZE() {
         return GHOSTTY_MOUSE_ENCODER_OPT_SIZE;
     }
-    private static final int GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED = (int)3L;
+    private static final int GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED = (int)4L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED = 3
+     * enum <anonymous>.GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED = 4
      * }
      */
     public static int GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED() {
         return GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED;
     }
-    private static final int GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL = (int)4L;
+    private static final int GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL = (int)5L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL = 4
+     * enum <anonymous>.GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL = 5
      * }
      */
     public static int GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL() {
@@ -1310,14 +2146,15 @@ public class GhosttyVt extends GhosttyVt_1 {
         }
     }
 
-    private static class ghostty_mouse_encoder_setopt {
-        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
+    private static class ghostty_mouse_encoder_set {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
             GhosttyVt.C_POINTER,
             GhosttyVt.C_INT,
             GhosttyVt.C_POINTER
         );
 
-        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_mouse_encoder_setopt");
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_mouse_encoder_set");
 
         public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
     }
@@ -1325,45 +2162,45 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * void ghostty_mouse_encoder_setopt(GhosttyMouseEncoder encoder, GhosttyMouseEncoderOption option, const void *value)
+     * GhosttyResult ghostty_mouse_encoder_set(GhosttyMouseEncoder encoder, GhosttyMouseEncoderOption option, const void *value)
      * }
      */
-    public static FunctionDescriptor ghostty_mouse_encoder_setopt$descriptor() {
-        return ghostty_mouse_encoder_setopt.DESC;
+    public static FunctionDescriptor ghostty_mouse_encoder_set$descriptor() {
+        return ghostty_mouse_encoder_set.DESC;
     }
 
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * void ghostty_mouse_encoder_setopt(GhosttyMouseEncoder encoder, GhosttyMouseEncoderOption option, const void *value)
+     * GhosttyResult ghostty_mouse_encoder_set(GhosttyMouseEncoder encoder, GhosttyMouseEncoderOption option, const void *value)
      * }
      */
-    public static MethodHandle ghostty_mouse_encoder_setopt$handle() {
-        return ghostty_mouse_encoder_setopt.HANDLE;
+    public static MethodHandle ghostty_mouse_encoder_set$handle() {
+        return ghostty_mouse_encoder_set.HANDLE;
     }
 
     /**
      * Address for:
      * {@snippet lang=c :
-     * void ghostty_mouse_encoder_setopt(GhosttyMouseEncoder encoder, GhosttyMouseEncoderOption option, const void *value)
+     * GhosttyResult ghostty_mouse_encoder_set(GhosttyMouseEncoder encoder, GhosttyMouseEncoderOption option, const void *value)
      * }
      */
-    public static MemorySegment ghostty_mouse_encoder_setopt$address() {
-        return ghostty_mouse_encoder_setopt.ADDR;
+    public static MemorySegment ghostty_mouse_encoder_set$address() {
+        return ghostty_mouse_encoder_set.ADDR;
     }
 
     /**
      * {@snippet lang=c :
-     * void ghostty_mouse_encoder_setopt(GhosttyMouseEncoder encoder, GhosttyMouseEncoderOption option, const void *value)
+     * GhosttyResult ghostty_mouse_encoder_set(GhosttyMouseEncoder encoder, GhosttyMouseEncoderOption option, const void *value)
      * }
      */
-    public static void ghostty_mouse_encoder_setopt(MemorySegment encoder, int option, MemorySegment value) {
-        var mh$ = ghostty_mouse_encoder_setopt.HANDLE;
+    public static int ghostty_mouse_encoder_set(MemorySegment encoder, int option, MemorySegment value) {
+        var mh$ = ghostty_mouse_encoder_set.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
-                traceDowncall("ghostty_mouse_encoder_setopt", encoder, option, value);
+                traceDowncall("ghostty_mouse_encoder_set", encoder, option, value);
             }
-            mh$.invokeExact(encoder, option, value);
+            return (int)mh$.invokeExact(encoder, option, value);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -1371,13 +2208,14 @@ public class GhosttyVt extends GhosttyVt_1 {
         }
     }
 
-    private static class ghostty_mouse_encoder_setopt_from_terminal {
-        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
+    private static class ghostty_mouse_encoder_set_from_terminal {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
             GhosttyVt.C_POINTER,
             GhosttyVt.C_POINTER
         );
 
-        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_mouse_encoder_setopt_from_terminal");
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_mouse_encoder_set_from_terminal");
 
         public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
     }
@@ -1385,45 +2223,45 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * void ghostty_mouse_encoder_setopt_from_terminal(GhosttyMouseEncoder encoder, GhosttyTerminal terminal)
+     * GhosttyResult ghostty_mouse_encoder_set_from_terminal(GhosttyMouseEncoder encoder, GhosttyTerminal terminal)
      * }
      */
-    public static FunctionDescriptor ghostty_mouse_encoder_setopt_from_terminal$descriptor() {
-        return ghostty_mouse_encoder_setopt_from_terminal.DESC;
+    public static FunctionDescriptor ghostty_mouse_encoder_set_from_terminal$descriptor() {
+        return ghostty_mouse_encoder_set_from_terminal.DESC;
     }
 
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * void ghostty_mouse_encoder_setopt_from_terminal(GhosttyMouseEncoder encoder, GhosttyTerminal terminal)
+     * GhosttyResult ghostty_mouse_encoder_set_from_terminal(GhosttyMouseEncoder encoder, GhosttyTerminal terminal)
      * }
      */
-    public static MethodHandle ghostty_mouse_encoder_setopt_from_terminal$handle() {
-        return ghostty_mouse_encoder_setopt_from_terminal.HANDLE;
+    public static MethodHandle ghostty_mouse_encoder_set_from_terminal$handle() {
+        return ghostty_mouse_encoder_set_from_terminal.HANDLE;
     }
 
     /**
      * Address for:
      * {@snippet lang=c :
-     * void ghostty_mouse_encoder_setopt_from_terminal(GhosttyMouseEncoder encoder, GhosttyTerminal terminal)
+     * GhosttyResult ghostty_mouse_encoder_set_from_terminal(GhosttyMouseEncoder encoder, GhosttyTerminal terminal)
      * }
      */
-    public static MemorySegment ghostty_mouse_encoder_setopt_from_terminal$address() {
-        return ghostty_mouse_encoder_setopt_from_terminal.ADDR;
+    public static MemorySegment ghostty_mouse_encoder_set_from_terminal$address() {
+        return ghostty_mouse_encoder_set_from_terminal.ADDR;
     }
 
     /**
      * {@snippet lang=c :
-     * void ghostty_mouse_encoder_setopt_from_terminal(GhosttyMouseEncoder encoder, GhosttyTerminal terminal)
+     * GhosttyResult ghostty_mouse_encoder_set_from_terminal(GhosttyMouseEncoder encoder, GhosttyTerminal terminal)
      * }
      */
-    public static void ghostty_mouse_encoder_setopt_from_terminal(MemorySegment encoder, MemorySegment terminal) {
-        var mh$ = ghostty_mouse_encoder_setopt_from_terminal.HANDLE;
+    public static int ghostty_mouse_encoder_set_from_terminal(MemorySegment encoder, MemorySegment terminal) {
+        var mh$ = ghostty_mouse_encoder_set_from_terminal.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
-                traceDowncall("ghostty_mouse_encoder_setopt_from_terminal", encoder, terminal);
+                traceDowncall("ghostty_mouse_encoder_set_from_terminal", encoder, terminal);
             }
-            mh$.invokeExact(encoder, terminal);
+            return (int)mh$.invokeExact(encoder, terminal);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -1432,7 +2270,8 @@ public class GhosttyVt extends GhosttyVt_1 {
     }
 
     private static class ghostty_mouse_encoder_reset {
-        public static final FunctionDescriptor DESC = FunctionDescriptor.ofVoid(
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
             GhosttyVt.C_POINTER
         );
 
@@ -1444,7 +2283,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * void ghostty_mouse_encoder_reset(GhosttyMouseEncoder encoder)
+     * GhosttyResult ghostty_mouse_encoder_reset(GhosttyMouseEncoder encoder)
      * }
      */
     public static FunctionDescriptor ghostty_mouse_encoder_reset$descriptor() {
@@ -1454,7 +2293,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * void ghostty_mouse_encoder_reset(GhosttyMouseEncoder encoder)
+     * GhosttyResult ghostty_mouse_encoder_reset(GhosttyMouseEncoder encoder)
      * }
      */
     public static MethodHandle ghostty_mouse_encoder_reset$handle() {
@@ -1464,7 +2303,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Address for:
      * {@snippet lang=c :
-     * void ghostty_mouse_encoder_reset(GhosttyMouseEncoder encoder)
+     * GhosttyResult ghostty_mouse_encoder_reset(GhosttyMouseEncoder encoder)
      * }
      */
     public static MemorySegment ghostty_mouse_encoder_reset$address() {
@@ -1473,16 +2312,16 @@ public class GhosttyVt extends GhosttyVt_1 {
 
     /**
      * {@snippet lang=c :
-     * void ghostty_mouse_encoder_reset(GhosttyMouseEncoder encoder)
+     * GhosttyResult ghostty_mouse_encoder_reset(GhosttyMouseEncoder encoder)
      * }
      */
-    public static void ghostty_mouse_encoder_reset(MemorySegment encoder) {
+    public static int ghostty_mouse_encoder_reset(MemorySegment encoder) {
         var mh$ = ghostty_mouse_encoder_reset.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
                 traceDowncall("ghostty_mouse_encoder_reset", encoder);
             }
-            mh$.invokeExact(encoder);
+            return (int)mh$.invokeExact(encoder);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -1508,7 +2347,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * GhosttyResult ghostty_mouse_encoder_encode(GhosttyMouseEncoder encoder, GhosttyMouseEvent event, char *out_buf, size_t out_buf_size, size_t *out_len)
+     * GhosttyResult ghostty_mouse_encoder_encode(GhosttyMouseEncoder encoder, GhosttyMouseEvent event, uint8_t *buf, size_t buf_len, size_t *out_written)
      * }
      */
     public static FunctionDescriptor ghostty_mouse_encoder_encode$descriptor() {
@@ -1518,7 +2357,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * GhosttyResult ghostty_mouse_encoder_encode(GhosttyMouseEncoder encoder, GhosttyMouseEvent event, char *out_buf, size_t out_buf_size, size_t *out_len)
+     * GhosttyResult ghostty_mouse_encoder_encode(GhosttyMouseEncoder encoder, GhosttyMouseEvent event, uint8_t *buf, size_t buf_len, size_t *out_written)
      * }
      */
     public static MethodHandle ghostty_mouse_encoder_encode$handle() {
@@ -1528,7 +2367,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Address for:
      * {@snippet lang=c :
-     * GhosttyResult ghostty_mouse_encoder_encode(GhosttyMouseEncoder encoder, GhosttyMouseEvent event, char *out_buf, size_t out_buf_size, size_t *out_len)
+     * GhosttyResult ghostty_mouse_encoder_encode(GhosttyMouseEncoder encoder, GhosttyMouseEvent event, uint8_t *buf, size_t buf_len, size_t *out_written)
      * }
      */
     public static MemorySegment ghostty_mouse_encoder_encode$address() {
@@ -1537,16 +2376,16 @@ public class GhosttyVt extends GhosttyVt_1 {
 
     /**
      * {@snippet lang=c :
-     * GhosttyResult ghostty_mouse_encoder_encode(GhosttyMouseEncoder encoder, GhosttyMouseEvent event, char *out_buf, size_t out_buf_size, size_t *out_len)
+     * GhosttyResult ghostty_mouse_encoder_encode(GhosttyMouseEncoder encoder, GhosttyMouseEvent event, uint8_t *buf, size_t buf_len, size_t *out_written)
      * }
      */
-    public static int ghostty_mouse_encoder_encode(MemorySegment encoder, MemorySegment event, MemorySegment out_buf, long out_buf_size, MemorySegment out_len) {
+    public static int ghostty_mouse_encoder_encode(MemorySegment encoder, MemorySegment event, MemorySegment buf, long buf_len, MemorySegment out_written) {
         var mh$ = ghostty_mouse_encoder_encode.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
-                traceDowncall("ghostty_mouse_encoder_encode", encoder, event, out_buf, out_buf_size, out_len);
+                traceDowncall("ghostty_mouse_encoder_encode", encoder, event, buf, buf_len, out_written);
             }
-            return (int)mh$.invokeExact(encoder, event, out_buf, out_buf_size, out_len);
+            return (int)mh$.invokeExact(encoder, event, buf, buf_len, out_written);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -1912,7 +2751,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * GhosttyResult ghostty_terminal_paste(GhosttyTerminal terminal, const GhosttyPaste *paste, _Bool *out_written)
+     * GhosttyResult ghostty_terminal_paste(GhosttyTerminal terminal, const GhosttyPaste *paste, _Bool *out_pasted)
      * }
      */
     public static FunctionDescriptor ghostty_terminal_paste$descriptor() {
@@ -1922,7 +2761,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * GhosttyResult ghostty_terminal_paste(GhosttyTerminal terminal, const GhosttyPaste *paste, _Bool *out_written)
+     * GhosttyResult ghostty_terminal_paste(GhosttyTerminal terminal, const GhosttyPaste *paste, _Bool *out_pasted)
      * }
      */
     public static MethodHandle ghostty_terminal_paste$handle() {
@@ -1932,7 +2771,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Address for:
      * {@snippet lang=c :
-     * GhosttyResult ghostty_terminal_paste(GhosttyTerminal terminal, const GhosttyPaste *paste, _Bool *out_written)
+     * GhosttyResult ghostty_terminal_paste(GhosttyTerminal terminal, const GhosttyPaste *paste, _Bool *out_pasted)
      * }
      */
     public static MemorySegment ghostty_terminal_paste$address() {
@@ -1941,16 +2780,16 @@ public class GhosttyVt extends GhosttyVt_1 {
 
     /**
      * {@snippet lang=c :
-     * GhosttyResult ghostty_terminal_paste(GhosttyTerminal terminal, const GhosttyPaste *paste, _Bool *out_written)
+     * GhosttyResult ghostty_terminal_paste(GhosttyTerminal terminal, const GhosttyPaste *paste, _Bool *out_pasted)
      * }
      */
-    public static int ghostty_terminal_paste(MemorySegment terminal, MemorySegment paste, MemorySegment out_written) {
+    public static int ghostty_terminal_paste(MemorySegment terminal, MemorySegment paste, MemorySegment out_pasted) {
         var mh$ = ghostty_terminal_paste.HANDLE;
         try {
             if (TRACE_DOWNCALLS) {
-                traceDowncall("ghostty_terminal_paste", terminal, paste, out_written);
+                traceDowncall("ghostty_terminal_paste", terminal, paste, out_pasted);
             }
-            return (int)mh$.invokeExact(terminal, paste, out_written);
+            return (int)mh$.invokeExact(terminal, paste, out_pasted);
         } catch (Error | RuntimeException ex) {
            throw ex;
         } catch (Throwable ex$) {
@@ -2038,7 +2877,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Function descriptor for:
      * {@snippet lang=c :
-     * GhosttyResult ghostty_paste_encode(char *data, size_t data_len, _Bool bracketed, char *buf, size_t buf_len, size_t *out_written)
+     * GhosttyResult ghostty_paste_encode(char *data, size_t data_len, _Bool bracketed, uint8_t *buf, size_t buf_len, size_t *out_written)
      * }
      */
     public static FunctionDescriptor ghostty_paste_encode$descriptor() {
@@ -2048,7 +2887,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Downcall method handle for:
      * {@snippet lang=c :
-     * GhosttyResult ghostty_paste_encode(char *data, size_t data_len, _Bool bracketed, char *buf, size_t buf_len, size_t *out_written)
+     * GhosttyResult ghostty_paste_encode(char *data, size_t data_len, _Bool bracketed, uint8_t *buf, size_t buf_len, size_t *out_written)
      * }
      */
     public static MethodHandle ghostty_paste_encode$handle() {
@@ -2058,7 +2897,7 @@ public class GhosttyVt extends GhosttyVt_1 {
     /**
      * Address for:
      * {@snippet lang=c :
-     * GhosttyResult ghostty_paste_encode(char *data, size_t data_len, _Bool bracketed, char *buf, size_t buf_len, size_t *out_written)
+     * GhosttyResult ghostty_paste_encode(char *data, size_t data_len, _Bool bracketed, uint8_t *buf, size_t buf_len, size_t *out_written)
      * }
      */
     public static MemorySegment ghostty_paste_encode$address() {
@@ -2067,7 +2906,7 @@ public class GhosttyVt extends GhosttyVt_1 {
 
     /**
      * {@snippet lang=c :
-     * GhosttyResult ghostty_paste_encode(char *data, size_t data_len, _Bool bracketed, char *buf, size_t buf_len, size_t *out_written)
+     * GhosttyResult ghostty_paste_encode(char *data, size_t data_len, _Bool bracketed, uint8_t *buf, size_t buf_len, size_t *out_written)
      * }
      */
     public static int ghostty_paste_encode(MemorySegment data, long data_len, boolean bracketed, MemorySegment buf, long buf_len, MemorySegment out_written) {
@@ -2146,73 +2985,82 @@ public class GhosttyVt extends GhosttyVt_1 {
     public static int GHOSTTY_SEARCH_SCROLL_MAX_VALUE() {
         return GHOSTTY_SEARCH_SCROLL_MAX_VALUE;
     }
-    private static final int GHOSTTY_SEARCH_DATA_STATUS = (int)0L;
+    private static final int GHOSTTY_SEARCH_DATA_INVALID = (int)0L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SEARCH_DATA_STATUS = 0
+     * enum <anonymous>.GHOSTTY_SEARCH_DATA_INVALID = 0
+     * }
+     */
+    public static int GHOSTTY_SEARCH_DATA_INVALID() {
+        return GHOSTTY_SEARCH_DATA_INVALID;
+    }
+    private static final int GHOSTTY_SEARCH_DATA_STATUS = (int)1L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_SEARCH_DATA_STATUS = 1
      * }
      */
     public static int GHOSTTY_SEARCH_DATA_STATUS() {
         return GHOSTTY_SEARCH_DATA_STATUS;
     }
-    private static final int GHOSTTY_SEARCH_DATA_NEEDLE = (int)1L;
+    private static final int GHOSTTY_SEARCH_DATA_NEEDLE = (int)2L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SEARCH_DATA_NEEDLE = 1
+     * enum <anonymous>.GHOSTTY_SEARCH_DATA_NEEDLE = 2
      * }
      */
     public static int GHOSTTY_SEARCH_DATA_NEEDLE() {
         return GHOSTTY_SEARCH_DATA_NEEDLE;
     }
-    private static final int GHOSTTY_SEARCH_DATA_TOTAL_MATCHES = (int)2L;
+    private static final int GHOSTTY_SEARCH_DATA_TOTAL_MATCHES = (int)3L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SEARCH_DATA_TOTAL_MATCHES = 2
+     * enum <anonymous>.GHOSTTY_SEARCH_DATA_TOTAL_MATCHES = 3
      * }
      */
     public static int GHOSTTY_SEARCH_DATA_TOTAL_MATCHES() {
         return GHOSTTY_SEARCH_DATA_TOTAL_MATCHES;
     }
-    private static final int GHOSTTY_SEARCH_DATA_SELECTED_INDEX = (int)3L;
+    private static final int GHOSTTY_SEARCH_DATA_SELECTED_INDEX = (int)4L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SEARCH_DATA_SELECTED_INDEX = 3
+     * enum <anonymous>.GHOSTTY_SEARCH_DATA_SELECTED_INDEX = 4
      * }
      */
     public static int GHOSTTY_SEARCH_DATA_SELECTED_INDEX() {
         return GHOSTTY_SEARCH_DATA_SELECTED_INDEX;
     }
-    private static final int GHOSTTY_SEARCH_DATA_SELECTED_MATCH = (int)4L;
+    private static final int GHOSTTY_SEARCH_DATA_SELECTED_MATCH = (int)5L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SEARCH_DATA_SELECTED_MATCH = 4
+     * enum <anonymous>.GHOSTTY_SEARCH_DATA_SELECTED_MATCH = 5
      * }
      */
     public static int GHOSTTY_SEARCH_DATA_SELECTED_MATCH() {
         return GHOSTTY_SEARCH_DATA_SELECTED_MATCH;
     }
-    private static final int GHOSTTY_SEARCH_DATA_MATCHES = (int)5L;
+    private static final int GHOSTTY_SEARCH_DATA_MATCHES = (int)6L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SEARCH_DATA_MATCHES = 5
+     * enum <anonymous>.GHOSTTY_SEARCH_DATA_MATCHES = 6
      * }
      */
     public static int GHOSTTY_SEARCH_DATA_MATCHES() {
         return GHOSTTY_SEARCH_DATA_MATCHES;
     }
-    private static final int GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES = (int)6L;
+    private static final int GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES = (int)7L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES = 6
+     * enum <anonymous>.GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES = 7
      * }
      */
     public static int GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES() {
         return GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES;
     }
-    private static final int GHOSTTY_SEARCH_DATA_SELECT_SCROLL = (int)7L;
+    private static final int GHOSTTY_SEARCH_DATA_SELECT_SCROLL = (int)8L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SEARCH_DATA_SELECT_SCROLL = 7
+     * enum <anonymous>.GHOSTTY_SEARCH_DATA_SELECT_SCROLL = 8
      * }
      */
     public static int GHOSTTY_SEARCH_DATA_SELECT_SCROLL() {
@@ -2227,37 +3075,28 @@ public class GhosttyVt extends GhosttyVt_1 {
     public static int GHOSTTY_SEARCH_DATA_MAX_VALUE() {
         return GHOSTTY_SEARCH_DATA_MAX_VALUE;
     }
-    private static final int GHOSTTY_SEARCH_OPT_NEEDLE = (int)0L;
+    private static final int GHOSTTY_SEARCH_OPT_INVALID = (int)0L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SEARCH_OPT_NEEDLE = 0
+     * enum <anonymous>.GHOSTTY_SEARCH_OPT_INVALID = 0
+     * }
+     */
+    public static int GHOSTTY_SEARCH_OPT_INVALID() {
+        return GHOSTTY_SEARCH_OPT_INVALID;
+    }
+    private static final int GHOSTTY_SEARCH_OPT_NEEDLE = (int)1L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_SEARCH_OPT_NEEDLE = 1
      * }
      */
     public static int GHOSTTY_SEARCH_OPT_NEEDLE() {
         return GHOSTTY_SEARCH_OPT_NEEDLE;
     }
-    private static final int GHOSTTY_SEARCH_OPT_SELECT_NEXT = (int)1L;
+    private static final int GHOSTTY_SEARCH_OPT_SELECT_SCROLL = (int)4L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SEARCH_OPT_SELECT_NEXT = 1
-     * }
-     */
-    public static int GHOSTTY_SEARCH_OPT_SELECT_NEXT() {
-        return GHOSTTY_SEARCH_OPT_SELECT_NEXT;
-    }
-    private static final int GHOSTTY_SEARCH_OPT_SELECT_PREV = (int)2L;
-    /**
-     * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SEARCH_OPT_SELECT_PREV = 2
-     * }
-     */
-    public static int GHOSTTY_SEARCH_OPT_SELECT_PREV() {
-        return GHOSTTY_SEARCH_OPT_SELECT_PREV;
-    }
-    private static final int GHOSTTY_SEARCH_OPT_SELECT_SCROLL = (int)3L;
-    /**
-     * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SEARCH_OPT_SELECT_SCROLL = 3
+     * enum <anonymous>.GHOSTTY_SEARCH_OPT_SELECT_SCROLL = 4
      * }
      */
     public static int GHOSTTY_SEARCH_OPT_SELECT_SCROLL() {
@@ -2575,6 +3414,126 @@ public class GhosttyVt extends GhosttyVt_1 {
         }
     }
 
+    private static class ghostty_search_select_next {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
+            GhosttyVt.C_POINTER
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_search_select_next");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_search_select_next(GhosttySearch search)
+     * }
+     */
+    public static FunctionDescriptor ghostty_search_select_next$descriptor() {
+        return ghostty_search_select_next.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_search_select_next(GhosttySearch search)
+     * }
+     */
+    public static MethodHandle ghostty_search_select_next$handle() {
+        return ghostty_search_select_next.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_search_select_next(GhosttySearch search)
+     * }
+     */
+    public static MemorySegment ghostty_search_select_next$address() {
+        return ghostty_search_select_next.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_search_select_next(GhosttySearch search)
+     * }
+     */
+    public static int ghostty_search_select_next(MemorySegment search) {
+        var mh$ = ghostty_search_select_next.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_search_select_next", search);
+            }
+            return (int)mh$.invokeExact(search);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class ghostty_search_select_prev {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            GhosttyVt.C_INT,
+            GhosttyVt.C_POINTER
+        );
+
+        public static final MemorySegment ADDR = SYMBOL_LOOKUP.findOrThrow("ghostty_search_select_prev");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_search_select_prev(GhosttySearch search)
+     * }
+     */
+    public static FunctionDescriptor ghostty_search_select_prev$descriptor() {
+        return ghostty_search_select_prev.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_search_select_prev(GhosttySearch search)
+     * }
+     */
+    public static MethodHandle ghostty_search_select_prev$handle() {
+        return ghostty_search_select_prev.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_search_select_prev(GhosttySearch search)
+     * }
+     */
+    public static MemorySegment ghostty_search_select_prev$address() {
+        return ghostty_search_select_prev.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * GhosttyResult ghostty_search_select_prev(GhosttySearch search)
+     * }
+     */
+    public static int ghostty_search_select_prev(MemorySegment search) {
+        var mh$ = ghostty_search_select_prev.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("ghostty_search_select_prev", search);
+            }
+            return (int)mh$.invokeExact(search);
+        } catch (Error | RuntimeException ex) {
+           throw ex;
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
     private static class ghostty_search_set {
         public static final FunctionDescriptor DESC = FunctionDescriptor.of(
             GhosttyVt.C_INT,
@@ -2762,37 +3721,46 @@ public class GhosttyVt extends GhosttyVt_1 {
            throw new AssertionError("should not reach here", ex$);
         }
     }
-    private static final int GHOSTTY_SNAPSHOT_DECODER_OPT_MAX_CONTINUATION_BYTES = (int)0L;
+    private static final int GHOSTTY_SNAPSHOT_DECODER_OPT_INVALID = (int)0L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SNAPSHOT_DECODER_OPT_MAX_CONTINUATION_BYTES = 0
+     * enum <anonymous>.GHOSTTY_SNAPSHOT_DECODER_OPT_INVALID = 0
+     * }
+     */
+    public static int GHOSTTY_SNAPSHOT_DECODER_OPT_INVALID() {
+        return GHOSTTY_SNAPSHOT_DECODER_OPT_INVALID;
+    }
+    private static final int GHOSTTY_SNAPSHOT_DECODER_OPT_MAX_CONTINUATION_BYTES = (int)1L;
+    /**
+     * {@snippet lang=c :
+     * enum <anonymous>.GHOSTTY_SNAPSHOT_DECODER_OPT_MAX_CONTINUATION_BYTES = 1
      * }
      */
     public static int GHOSTTY_SNAPSHOT_DECODER_OPT_MAX_CONTINUATION_BYTES() {
         return GHOSTTY_SNAPSHOT_DECODER_OPT_MAX_CONTINUATION_BYTES;
     }
-    private static final int GHOSTTY_SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION = (int)1L;
+    private static final int GHOSTTY_SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION = (int)2L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION = 1
+     * enum <anonymous>.GHOSTTY_SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION = 2
      * }
      */
     public static int GHOSTTY_SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION() {
         return GHOSTTY_SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION;
     }
-    private static final int GHOSTTY_SNAPSHOT_DECODER_OPT_COMPRESS_HISTORY = (int)2L;
+    private static final int GHOSTTY_SNAPSHOT_DECODER_OPT_COMPRESS_HISTORY = (int)3L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SNAPSHOT_DECODER_OPT_COMPRESS_HISTORY = 2
+     * enum <anonymous>.GHOSTTY_SNAPSHOT_DECODER_OPT_COMPRESS_HISTORY = 3
      * }
      */
     public static int GHOSTTY_SNAPSHOT_DECODER_OPT_COMPRESS_HISTORY() {
         return GHOSTTY_SNAPSHOT_DECODER_OPT_COMPRESS_HISTORY;
     }
-    private static final int GHOSTTY_SNAPSHOT_DECODER_OPT_KITTY_IMAGE_STORAGE_LIMIT = (int)3L;
+    private static final int GHOSTTY_SNAPSHOT_DECODER_OPT_KITTY_IMAGE_STORAGE_LIMIT = (int)4L;
     /**
      * {@snippet lang=c :
-     * enum <anonymous>.GHOSTTY_SNAPSHOT_DECODER_OPT_KITTY_IMAGE_STORAGE_LIMIT = 3
+     * enum <anonymous>.GHOSTTY_SNAPSHOT_DECODER_OPT_KITTY_IMAGE_STORAGE_LIMIT = 4
      * }
      */
     public static int GHOSTTY_SNAPSHOT_DECODER_OPT_KITTY_IMAGE_STORAGE_LIMIT() {
@@ -3877,6 +4845,18 @@ public class GhosttyVt extends GhosttyVt_1 {
            throw new AssertionError("should not reach here", ex$);
         }
     }
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_VT_VERSION "1.1.0"
+     * }
+     */
+    public static MemorySegment GHOSTTY_VT_VERSION() {
+        class Holder {
+            static final MemorySegment GHOSTTY_VT_VERSION
+                = GhosttyVt.LIBRARY_ARENA.allocateFrom("1.1.0");
+        }
+        return Holder.GHOSTTY_VT_VERSION;
+    }
     private static final int GHOSTTY_ENUM_MAX_VALUE = (int)2147483647L;
     /**
      * {@snippet lang=c :
@@ -3885,6 +4865,249 @@ public class GhosttyVt extends GhosttyVt_1 {
      */
     public static int GHOSTTY_ENUM_MAX_VALUE() {
         return GHOSTTY_ENUM_MAX_VALUE;
+    }
+    private static final int GHOSTTY_IMAGE_LAYER_MASK_BELOW_BACKGROUND = (int)1L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_IMAGE_LAYER_MASK_BELOW_BACKGROUND 1
+     * }
+     */
+    public static int GHOSTTY_IMAGE_LAYER_MASK_BELOW_BACKGROUND() {
+        return GHOSTTY_IMAGE_LAYER_MASK_BELOW_BACKGROUND;
+    }
+    private static final int GHOSTTY_IMAGE_LAYER_MASK_BELOW_TEXT = (int)2L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_IMAGE_LAYER_MASK_BELOW_TEXT 2
+     * }
+     */
+    public static int GHOSTTY_IMAGE_LAYER_MASK_BELOW_TEXT() {
+        return GHOSTTY_IMAGE_LAYER_MASK_BELOW_TEXT;
+    }
+    private static final int GHOSTTY_IMAGE_LAYER_MASK_ABOVE_TEXT = (int)4L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_IMAGE_LAYER_MASK_ABOVE_TEXT 4
+     * }
+     */
+    public static int GHOSTTY_IMAGE_LAYER_MASK_ABOVE_TEXT() {
+        return GHOSTTY_IMAGE_LAYER_MASK_ABOVE_TEXT;
+    }
+    private static final short GHOSTTY_STYLE_FLAG_BOLD = (short)1L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_STYLE_FLAG_BOLD 1
+     * }
+     */
+    public static short GHOSTTY_STYLE_FLAG_BOLD() {
+        return GHOSTTY_STYLE_FLAG_BOLD;
+    }
+    private static final short GHOSTTY_STYLE_FLAG_ITALIC = (short)2L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_STYLE_FLAG_ITALIC 2
+     * }
+     */
+    public static short GHOSTTY_STYLE_FLAG_ITALIC() {
+        return GHOSTTY_STYLE_FLAG_ITALIC;
+    }
+    private static final short GHOSTTY_STYLE_FLAG_FAINT = (short)4L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_STYLE_FLAG_FAINT 4
+     * }
+     */
+    public static short GHOSTTY_STYLE_FLAG_FAINT() {
+        return GHOSTTY_STYLE_FLAG_FAINT;
+    }
+    private static final short GHOSTTY_STYLE_FLAG_BLINK = (short)8L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_STYLE_FLAG_BLINK 8
+     * }
+     */
+    public static short GHOSTTY_STYLE_FLAG_BLINK() {
+        return GHOSTTY_STYLE_FLAG_BLINK;
+    }
+    private static final short GHOSTTY_STYLE_FLAG_INVERSE = (short)16L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_STYLE_FLAG_INVERSE 16
+     * }
+     */
+    public static short GHOSTTY_STYLE_FLAG_INVERSE() {
+        return GHOSTTY_STYLE_FLAG_INVERSE;
+    }
+    private static final short GHOSTTY_STYLE_FLAG_INVISIBLE = (short)32L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_STYLE_FLAG_INVISIBLE 32
+     * }
+     */
+    public static short GHOSTTY_STYLE_FLAG_INVISIBLE() {
+        return GHOSTTY_STYLE_FLAG_INVISIBLE;
+    }
+    private static final short GHOSTTY_STYLE_FLAG_STRIKETHROUGH = (short)64L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_STYLE_FLAG_STRIKETHROUGH 64
+     * }
+     */
+    public static short GHOSTTY_STYLE_FLAG_STRIKETHROUGH() {
+        return GHOSTTY_STYLE_FLAG_STRIKETHROUGH;
+    }
+    private static final short GHOSTTY_STYLE_FLAG_OVERLINE = (short)128L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_STYLE_FLAG_OVERLINE 128
+     * }
+     */
+    public static short GHOSTTY_STYLE_FLAG_OVERLINE() {
+        return GHOSTTY_STYLE_FLAG_OVERLINE;
+    }
+    private static final short GHOSTTY_STYLE_UNDERLINE_MASK = (short)1792L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_STYLE_UNDERLINE_MASK 1792
+     * }
+     */
+    public static short GHOSTTY_STYLE_UNDERLINE_MASK() {
+        return GHOSTTY_STYLE_UNDERLINE_MASK;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRA_PALETTE = (int)1L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRA_PALETTE 1
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRA_PALETTE() {
+        return GHOSTTY_FORMATTER_EXTRA_PALETTE;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRA_MODES = (int)2L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRA_MODES 2
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRA_MODES() {
+        return GHOSTTY_FORMATTER_EXTRA_MODES;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRA_SCROLLING_REGION = (int)4L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRA_SCROLLING_REGION 4
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRA_SCROLLING_REGION() {
+        return GHOSTTY_FORMATTER_EXTRA_SCROLLING_REGION;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRA_TABSTOPS = (int)8L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRA_TABSTOPS 8
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRA_TABSTOPS() {
+        return GHOSTTY_FORMATTER_EXTRA_TABSTOPS;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRA_PWD = (int)16L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRA_PWD 16
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRA_PWD() {
+        return GHOSTTY_FORMATTER_EXTRA_PWD;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRA_KEYBOARD = (int)32L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRA_KEYBOARD 32
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRA_KEYBOARD() {
+        return GHOSTTY_FORMATTER_EXTRA_KEYBOARD;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRA_CURSOR = (int)64L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRA_CURSOR 64
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRA_CURSOR() {
+        return GHOSTTY_FORMATTER_EXTRA_CURSOR;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRA_STYLE = (int)128L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRA_STYLE 128
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRA_STYLE() {
+        return GHOSTTY_FORMATTER_EXTRA_STYLE;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRA_HYPERLINK = (int)256L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRA_HYPERLINK 256
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRA_HYPERLINK() {
+        return GHOSTTY_FORMATTER_EXTRA_HYPERLINK;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRA_PROTECTION = (int)512L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRA_PROTECTION 512
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRA_PROTECTION() {
+        return GHOSTTY_FORMATTER_EXTRA_PROTECTION;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRA_KITTY_KEYBOARD = (int)1024L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRA_KITTY_KEYBOARD 1024
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRA_KITTY_KEYBOARD() {
+        return GHOSTTY_FORMATTER_EXTRA_KITTY_KEYBOARD;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRA_CHARSETS = (int)2048L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRA_CHARSETS 2048
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRA_CHARSETS() {
+        return GHOSTTY_FORMATTER_EXTRA_CHARSETS;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRAS_NONE = (int)0L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRAS_NONE 0
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRAS_NONE() {
+        return GHOSTTY_FORMATTER_EXTRAS_NONE;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRAS_ALL = (int)4095L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRAS_ALL 4095
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRAS_ALL() {
+        return GHOSTTY_FORMATTER_EXTRAS_ALL;
+    }
+    private static final int GHOSTTY_FORMATTER_EXTRAS_DEFAULT = (int)385L;
+    /**
+     * {@snippet lang=c :
+     * #define GHOSTTY_FORMATTER_EXTRAS_DEFAULT 385
+     * }
+     */
+    public static int GHOSTTY_FORMATTER_EXTRAS_DEFAULT() {
+        return GHOSTTY_FORMATTER_EXTRAS_DEFAULT;
     }
     private static final int GHOSTTY_MODS_SHIFT = (int)1L;
     /**

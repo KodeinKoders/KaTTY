@@ -9,7 +9,7 @@ class GhosttyBuildInfoTest {
     fun reportsTheBundledBuild() {
         val info = GhosttyBuildInfo.current()
 
-        assertEquals("0.1.0-dev", info.version)
+        assertEquals("1.1.0", info.version)
         assertTrue(info.kittyGraphics, "The Kitty graphics protocol is built in")
     }
 

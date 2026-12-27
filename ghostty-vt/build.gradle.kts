@@ -165,10 +165,23 @@ val nativePlatform = NativePlatform.current()
 
 // What the library is built with. No xcframework: it needs xcodebuild, and it is only for macOS. These options are in the stamp, and so in the
 // fingerprint of the snapshots: changing them on a platform makes the snapshots saved there unusable.
-val libGhosttyVtOptions = listOf("-Demit-lib-vt", "-Doptimize=ReleaseFast", "-Dtarget=${nativePlatform.zigTarget}", "-Demit-xcframework=false")
+// The version is the one of the headers: without it Ghostty reads it from the tag of the commit, which a clone of the submodule does not have, and
+// the library would say `1.1.0-dev+<commit>`.
+val libGhosttyVtOptions: Provider<List<String>> = providers.provider {
+    val header = ghosttySubmodule.file("include/ghostty/vt/version.h").asFile
+    val version = header.takeIf { it.exists() }?.let { Regex("""#define GHOSTTY_VT_VERSION "([^"]+)"""").find(it.readText())?.groupValues?.get(1) }
+        ?: error("ghostty/include/ghostty/vt/version.h has no GHOSTTY_VT_VERSION: is the ghostty submodule checked out?")
+    listOf(
+        "-Demit-lib-vt",
+        "-Doptimize=ReleaseFast",
+        "-Dtarget=${nativePlatform.zigTarget}",
+        "-Demit-xcframework=false",
+        "-Dlib-version-string=$version",
+    )
+}
 
 // What the library is built from: the submodule, without its documentation and its macOS and GTK applications.
-val libGhosttyVtSources = listOf("build.zig", "build.zig.zon", "src", "pkg", "vendor", "include").map { ghosttySubmodule.asFile.resolve(it) }
+val libGhosttyVtSources = listOf("build.zig", "build.zig.zon", "src", "pkg", "vendor", "include", "dist/cmake").map { ghosttySubmodule.asFile.resolve(it) }
 
 val buildLibGhosttyVt = tasks.register<BuildLibGhosttyVt>("buildLibGhosttyVt") {
     group = "build"
@@ -228,7 +241,7 @@ val prepareNativeLibraries = tasks.register<Sync>("prepareNativeLibraries") {
     from(buildLibGhosttyVt.flatMap { it.outputDirectory }) {
         include(nativePlatform.library)
         eachFile { path = name }
-        // The file name may carry the library version (libghostty-vt.0.1.0.dylib) or have no prefix (ghostty-vt.dll), but NativeLibrary asks
+        // The file name may carry the library version (libghostty-vt.1.1.0.dylib) or have no prefix (ghostty-vt.dll), but NativeLibrary asks
         // for a fixed name, so that updating the library does not mean updating the code.
         rename { libraryName }
     }

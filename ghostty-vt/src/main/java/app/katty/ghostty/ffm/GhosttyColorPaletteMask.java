@@ -27,7 +27,7 @@ public class GhosttyColorPaletteMask {
 
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         MemoryLayout.sequenceLayout(4, GhosttyVt.C_LONG_LONG).withName("bits")
-    ).withName("$anon$160:9");
+    ).withName("$anon$78:9");
 
     /**
      * The layout of this struct

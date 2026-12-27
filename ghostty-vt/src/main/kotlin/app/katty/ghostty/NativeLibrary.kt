@@ -91,8 +91,8 @@ internal object NativeLibrary {
 
     /**
      * What identifies the library that is loaded: a SHA-256 of its stamp, which the build writes next to it (the commit of Ghostty, the Zig
-     * and the options it was built with). Nothing in the library does, since it records neither its commit nor a version that changes, and
-     * the snapshots that it makes are only good for the same source. It is not a hash of the file: two builds of the same commit are not
+     * and the options it was built with). Nothing in the library does, since it records its version but not its commit, and the
+     * snapshots that it makes are only good for the same source. It is not a hash of the file: two builds of the same commit are not
      * identical.
      */
     lateinit var fingerprint: String

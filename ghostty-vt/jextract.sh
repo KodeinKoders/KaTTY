@@ -71,16 +71,17 @@ if grep -lw C_LONG "$FFM"/*.java; then
     exit 1
 fi
 
-# The key enum values are implicit (sequential) in the header, so jextract only exposes them as
-# individual constants. GhosttyKey is generated from the same list, and takes each code from the
+# jextract only exposes the values of the key enum as individual constants. GhosttyKey is generated from the same list, and takes each code from the
 # generated constant so that it follows the header.
 #
 # The terminal module has its own TerminalKey, with the same names, so that its API does not mention
 # ghostty-vt: it converts between the two by name, and a test checks that they have the same entries.
+#
+# The header names keys again after the enum: the list stops at its end.
 key_names() {
     awk '
         /GHOSTTY_KEY_UNIDENTIFIED/ { inside = 1 }
-        inside && /} GhosttyKey;/ { inside = 0 }
+        inside && /} GhosttyKey;/ { exit }
         inside && match($0, /GHOSTTY_KEY_[A-Z0-9_]+/) {
             name = substr($0, RSTART, RLENGTH)
             if (name !~ /_MAX_VALUE$/) print substr(name, length("GHOSTTY_KEY_") + 1)

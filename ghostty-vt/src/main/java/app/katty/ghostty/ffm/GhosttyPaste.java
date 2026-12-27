@@ -40,7 +40,7 @@ public class GhosttyPaste {
         GhosttyMimeReader.layout().withName("reader"),
         GhosttyVt.C_BOOL.withName("allow_unsafe"),
         MemoryLayout.paddingLayout(7)
-    ).withName("$anon$111:9");
+    ).withName("$anon$68:9");
 
     /**
      * The layout of this struct

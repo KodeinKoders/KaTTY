@@ -40,7 +40,7 @@ public class GhosttyTerminalWriteStop {
         GhosttyVt.C_INT.withName("end"),
         GhosttyVt.C_CHAR.withName("byte"),
         MemoryLayout.paddingLayout(7)
-    ).withName("$anon$588:9");
+    ).withName("$anon$374:9");
 
     /**
      * The layout of this struct

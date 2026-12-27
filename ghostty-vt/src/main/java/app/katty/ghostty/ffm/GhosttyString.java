@@ -29,7 +29,7 @@ public class GhosttyString {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         GhosttyVt.C_POINTER.withName("ptr"),
         GhosttyVt.C_LONG_LONG.withName("len")
-    ).withName("$anon$276:9");
+    ).withName("$anon$439:9");
 
     /**
      * The layout of this struct

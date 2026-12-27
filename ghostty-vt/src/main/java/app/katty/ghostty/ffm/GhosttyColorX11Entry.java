@@ -30,7 +30,7 @@ public class GhosttyColorX11Entry {
         GhosttyVt.C_POINTER.withName("name"),
         GhosttyColorRgb.layout().withName("color"),
         MemoryLayout.paddingLayout(5)
-    ).withName("$anon$169:9");
+    ).withName("$anon$87:9");
 
     /**
      * The layout of this struct

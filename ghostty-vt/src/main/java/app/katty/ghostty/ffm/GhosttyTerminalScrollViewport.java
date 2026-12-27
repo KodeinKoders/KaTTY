@@ -30,7 +30,7 @@ public class GhosttyTerminalScrollViewport {
         GhosttyVt.C_INT.withName("tag"),
         MemoryLayout.paddingLayout(4),
         GhosttyTerminalScrollViewportValue.layout().withName("value")
-    ).withName("$anon$360:9");
+    ).withName("$anon$165:9");
 
     /**
      * The layout of this struct

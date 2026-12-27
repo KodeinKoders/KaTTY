@@ -43,7 +43,7 @@ public class GhosttyMouseEncoderSize {
         GhosttyVt.C_INT.withName("padding_bottom"),
         GhosttyVt.C_INT.withName("padding_right"),
         GhosttyVt.C_INT.withName("padding_left")
-    ).withName("$anon$73:9");
+    ).withName("$anon$76:9");
 
     /**
      * The layout of this struct

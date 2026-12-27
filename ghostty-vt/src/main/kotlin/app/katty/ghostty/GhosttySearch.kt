@@ -74,16 +74,16 @@ public class GhosttySearch(private val terminal: GhosttyTerminal) : AutoCloseabl
      * Selects the next match toward **older** content: from the bottom of the screen up into the history, and round to the newest once
      * past the oldest. The viewport scrolls to bring it into view. `false` when there is none.
      */
-    public fun selectNext(): Boolean = select(GhosttyVt.GHOSTTY_SEARCH_OPT_SELECT_NEXT(), "SELECT_NEXT")
+    public fun selectNext(): Boolean = select("ghostty_search_select_next") { GhosttyVt.ghostty_search_select_next(it) }
 
     /** Selects the next match toward **newer** content, and round to the oldest once past the newest. `false` when there is none. */
-    public fun selectPrevious(): Boolean = select(GhosttyVt.GHOSTTY_SEARCH_OPT_SELECT_PREV(), "SELECT_PREV")
+    public fun selectPrevious(): Boolean = select("ghostty_search_select_prev") { GhosttyVt.ghostty_search_select_prev(it) }
 
-    private fun select(option: Int, name: String): Boolean {
+    private fun select(name: String, call: (MemorySegment) -> Int): Boolean {
         requireOpen()
-        val result = GhosttyVt.ghostty_search_set(handle, option, MemorySegment.NULL)
+        val result = call(handle)
         if (result == GhosttyVt.GHOSTTY_NO_VALUE()) return false
-        checkResult(result, "ghostty_search_set($name)")
+        checkResult(result, name)
         return true
     }
 
@@ -150,7 +150,6 @@ public class GhosttySearch(private val terminal: GhosttyTerminal) : AutoCloseabl
 
             val size = GhosttySelection.layout().byteSize()
             val selections = arena.allocate(count * size)
-            for (i in 0 until count) GhosttySelection.size(selections.asSlice(i * size, size), size)
             GhosttySelectionBuffer.ptr(buffer, selections)
             GhosttySelectionBuffer.cap(buffer, count)
             GhosttySelectionBuffer.len(buffer, 0)
@@ -165,7 +164,6 @@ public class GhosttySearch(private val terminal: GhosttyTerminal) : AutoCloseabl
         requireOpen()
         return Arena.ofConfined().use { arena ->
             val selection = arena.allocate(GhosttySelection.layout())
-            GhosttySelection.size(selection, GhosttySelection.layout().byteSize())
             val result = GhosttyVt.ghostty_search_get(handle, GhosttyVt.GHOSTTY_SEARCH_DATA_SELECTED_MATCH(), selection)
             if (result == GhosttyVt.GHOSTTY_NO_VALUE()) return@use null
             checkResult(result, "ghostty_search_get(SELECTED_MATCH)")

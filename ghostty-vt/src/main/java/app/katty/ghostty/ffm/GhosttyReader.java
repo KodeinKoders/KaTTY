@@ -29,7 +29,7 @@ public class GhosttyReader {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         GhosttyVt.C_POINTER.withName("read"),
         GhosttyVt.C_POINTER.withName("userdata")
-    ).withName("$anon$87:9");
+    ).withName("$anon$103:9");
 
     /**
      * The layout of this struct

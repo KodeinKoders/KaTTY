@@ -33,7 +33,7 @@ public class GhosttyTerminalSelectWordOptions {
         GhosttyGridRef.layout().withName("ref"),
         GhosttyVt.C_POINTER.withName("boundary_codepoints"),
         GhosttyVt.C_LONG_LONG.withName("boundary_codepoints_len")
-    ).withName("$anon$152:9");
+    ).withName("$anon$167:9");
 
     /**
      * The layout of this struct

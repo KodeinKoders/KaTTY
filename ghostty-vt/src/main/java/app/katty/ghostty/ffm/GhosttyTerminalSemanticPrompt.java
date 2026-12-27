@@ -15,7 +15,6 @@ import static java.lang.foreign.MemoryLayout.PathElement.*;
 /**
  * {@snippet lang=c :
  * struct {
- *     size_t size;
  *     GhosttySemanticPromptKind kind;
  *     GhosttySemanticPromptPromptKind prompt_kind;
  *     _Bool has_exit_code;
@@ -32,7 +31,6 @@ public class GhosttyTerminalSemanticPrompt {
     }
 
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
-        GhosttyVt.C_LONG_LONG.withName("size"),
         GhosttyVt.C_INT.withName("kind"),
         GhosttyVt.C_INT.withName("prompt_kind"),
         GhosttyVt.C_BOOL.withName("has_exit_code"),
@@ -40,57 +38,13 @@ public class GhosttyTerminalSemanticPrompt {
         GhosttyVt.C_INT.withName("exit_code"),
         GhosttyString.layout().withName("command"),
         GhosttyString.layout().withName("error")
-    ).withName("$anon$1725:9");
+    ).withName("$anon$1564:9");
 
     /**
      * The layout of this struct
      */
     public static final GroupLayout layout() {
         return $LAYOUT;
-    }
-
-    private static final OfLong size$LAYOUT = (OfLong)$LAYOUT.select(groupElement("size"));
-
-    /**
-     * Layout for field:
-     * {@snippet lang=c :
-     * size_t size
-     * }
-     */
-    public static final OfLong size$layout() {
-        return size$LAYOUT;
-    }
-
-    private static final long size$OFFSET = $LAYOUT.byteOffset(groupElement("size"));
-
-    /**
-     * Offset for field:
-     * {@snippet lang=c :
-     * size_t size
-     * }
-     */
-    public static final long size$offset() {
-        return size$OFFSET;
-    }
-
-    /**
-     * Getter for field:
-     * {@snippet lang=c :
-     * size_t size
-     * }
-     */
-    public static long size(MemorySegment struct) {
-        return struct.get(size$LAYOUT, size$OFFSET);
-    }
-
-    /**
-     * Setter for field:
-     * {@snippet lang=c :
-     * size_t size
-     * }
-     */
-    public static void size(MemorySegment struct, long fieldValue) {
-        struct.set(size$LAYOUT, size$OFFSET, fieldValue);
     }
 
     private static final OfInt kind$LAYOUT = (OfInt)$LAYOUT.select(groupElement("kind"));

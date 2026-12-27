@@ -36,7 +36,7 @@ public class GhosttyTerminalSelectLineOptions {
         GhosttyVt.C_LONG_LONG.withName("whitespace_len"),
         GhosttyVt.C_BOOL.withName("semantic_prompt_boundary"),
         MemoryLayout.paddingLayout(7)
-    ).withName("$anon$203:9");
+    ).withName("$anon$222:9");
 
     /**
      * The layout of this struct

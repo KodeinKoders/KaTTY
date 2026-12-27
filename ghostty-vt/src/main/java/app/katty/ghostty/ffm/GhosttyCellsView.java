@@ -29,7 +29,7 @@ public class GhosttyCellsView {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         GhosttyVt.C_POINTER.withName("ptr"),
         GhosttyVt.C_LONG_LONG.withName("len")
-    ).withName("$anon$65:9");
+    ).withName("$anon$79:9");
 
     /**
      * The layout of this struct

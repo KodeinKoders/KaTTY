@@ -30,7 +30,7 @@ public class GhosttyPointCoordinate {
         GhosttyVt.C_SHORT.withName("x"),
         MemoryLayout.paddingLayout(2),
         GhosttyVt.C_INT.withName("y")
-    ).withName("$anon$32:9");
+    ).withName("$anon$49:9");
 
     /**
      * The layout of this struct

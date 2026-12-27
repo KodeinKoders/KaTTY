@@ -29,7 +29,7 @@ public class GhosttyPointValue {
     private static final GroupLayout $LAYOUT = MemoryLayout.unionLayout(
         GhosttyPointCoordinate.layout().withName("coordinate"),
         MemoryLayout.sequenceLayout(2, GhosttyVt.C_LONG_LONG).withName("_padding")
-    ).withName("$anon$67:9");
+    ).withName("$anon$84:9");
 
     /**
      * The layout of this union

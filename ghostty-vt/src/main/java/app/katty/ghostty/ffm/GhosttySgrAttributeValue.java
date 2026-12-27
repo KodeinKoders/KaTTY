@@ -51,7 +51,7 @@ public class GhosttySgrAttributeValue {
         GhosttyVt.C_CHAR.withName("bg_256"),
         GhosttyVt.C_CHAR.withName("fg_256"),
         MemoryLayout.sequenceLayout(8, GhosttyVt.C_LONG_LONG).withName("_padding")
-    ).withName("$anon$135:9");
+    ).withName("$anon$124:9");
 
     /**
      * The layout of this union

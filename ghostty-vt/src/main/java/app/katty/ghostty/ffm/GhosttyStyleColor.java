@@ -15,7 +15,7 @@ import static java.lang.foreign.MemoryLayout.PathElement.*;
 /**
  * {@snippet lang=c :
  * struct {
- *     GhosttyStyleColorTag tag;
+ *     uint8_t tag;
  *     GhosttyStyleColorValue value;
  * }
  * }
@@ -27,10 +27,9 @@ public class GhosttyStyleColor {
     }
 
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
-        GhosttyVt.C_INT.withName("tag"),
-        MemoryLayout.paddingLayout(4),
+        GhosttyVt.C_CHAR.withName("tag"),
         GhosttyStyleColorValue.layout().withName("value")
-    ).withName("$anon$77:9");
+    ).withName("$anon$113:9");
 
     /**
      * The layout of this struct
@@ -39,15 +38,15 @@ public class GhosttyStyleColor {
         return $LAYOUT;
     }
 
-    private static final OfInt tag$LAYOUT = (OfInt)$LAYOUT.select(groupElement("tag"));
+    private static final OfByte tag$LAYOUT = (OfByte)$LAYOUT.select(groupElement("tag"));
 
     /**
      * Layout for field:
      * {@snippet lang=c :
-     * GhosttyStyleColorTag tag
+     * uint8_t tag
      * }
      */
-    public static final OfInt tag$layout() {
+    public static final OfByte tag$layout() {
         return tag$LAYOUT;
     }
 
@@ -56,7 +55,7 @@ public class GhosttyStyleColor {
     /**
      * Offset for field:
      * {@snippet lang=c :
-     * GhosttyStyleColorTag tag
+     * uint8_t tag
      * }
      */
     public static final long tag$offset() {
@@ -66,20 +65,20 @@ public class GhosttyStyleColor {
     /**
      * Getter for field:
      * {@snippet lang=c :
-     * GhosttyStyleColorTag tag
+     * uint8_t tag
      * }
      */
-    public static int tag(MemorySegment struct) {
+    public static byte tag(MemorySegment struct) {
         return struct.get(tag$LAYOUT, tag$OFFSET);
     }
 
     /**
      * Setter for field:
      * {@snippet lang=c :
-     * GhosttyStyleColorTag tag
+     * uint8_t tag
      * }
      */
-    public static void tag(MemorySegment struct, int fieldValue) {
+    public static void tag(MemorySegment struct, byte fieldValue) {
         struct.set(tag$LAYOUT, tag$OFFSET, fieldValue);
     }
 

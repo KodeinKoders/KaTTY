@@ -29,7 +29,7 @@ public class GhosttyWriter {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         GhosttyVt.C_POINTER.withName("write"),
         GhosttyVt.C_POINTER.withName("userdata")
-    ).withName("$anon$97:9");
+    ).withName("$anon$113:9");
 
     /**
      * The layout of this struct

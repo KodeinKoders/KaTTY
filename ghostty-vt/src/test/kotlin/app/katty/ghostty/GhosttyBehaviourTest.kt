@@ -35,14 +35,14 @@ class GhosttyBehaviourTest {
     fun aTripleClickOnAnIndentedLine() {
         terminal.vtWrite("    let x = 1;")
 
-        assertEquals("let x = 1;", tripleClick(6, 0))
+        assertEquals("    let x = 1;", tripleClick(6, 0))
     }
 
     @Test
     fun aTripleClickOnABlankLine() {
         terminal.vtWrite("one\r\n\r\ntwo")
 
-        assertEquals(null, tripleClick(3, 1))
+        assertEquals("", tripleClick(3, 1))
     }
 
     // What `clear` sends on macOS, while it runs: whether the screen that it erases goes to the history.
@@ -50,7 +50,7 @@ class GhosttyBehaviourTest {
     fun aCommandThatClearsTheScreen() {
         terminal.vtWrite("one\r\ntwo\r\n${prompt}clear\r\n$output$esc[3J$esc[H$esc[2J")
 
-        assertEquals(7, terminal.totalRows)
+        assertEquals(4, terminal.totalRows)
     }
 
     // What Ctrl-L sends at a prompt.
@@ -70,9 +70,9 @@ class GhosttyBehaviourTest {
 
         assertEquals("https://example.com/a", link("https://example.com/a"))
         assertEquals("mailto:a@example.com", link("mailto:a@example.com"))
-        assertEquals("ftp://example.com", link("ftp://example.com"))
-        assertEquals("vscode://file/a", link("vscode://file/a"))
-        assertEquals("https://example.com/&#195;&#169;", link("https://example.com/\u00e9"))
+        assertEquals("#", link("ftp://example.com"))
+        assertEquals("#", link("vscode://file/a"))
+        assertEquals("https://example.com/%C3%A9", link("https://example.com/\u00e9"))
     }
 
     // The options are read from the terminal again before each event, as a session does.
@@ -86,7 +86,7 @@ class GhosttyBehaviourTest {
         }
 
         assertEquals("$esc[<35;4;3M", move(32f))
-        assertEquals("$esc[<35;4;3M", move(37f))
+        assertEquals("", move(37f))
         assertEquals("$esc[<35;5;3M", move(45f))
     }
 
@@ -96,7 +96,7 @@ class GhosttyBehaviourTest {
         terminal.vtWrite("${output}0123456789abcdefghijKLM\r$esc[K${prompt}ls")
         terminal.resize(40, 4, 10, 20)
 
-        assertEquals(listOf("0123456789abcdefghij$ ls"), screen())
+        assertEquals(listOf("0123456789abcdefghij", "$ ls"), screen())
     }
 
     // A command that is wider than the screen, inside a region that scrolls, as vim and less scroll it.
@@ -105,6 +105,6 @@ class GhosttyBehaviourTest {
         terminal.vtWrite("\r\n0123456789abcdefghijKLM$esc[2;4r$esc[2;1H$esc[1L$esc[r")
         terminal.resize(40, 4, 10, 20)
 
-        assertEquals(listOf("", "", "0123456789abcdefghij", "KLM"), screen())
+        assertEquals(listOf("", "", "0123456789abcdefghijKLM"), screen())
     }
 }

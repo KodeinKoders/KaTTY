@@ -12,7 +12,7 @@ import java.lang.foreign.ValueLayout
 
 /**
  * The state of a text selection that the user makes with the mouse: a press that starts it (a double one selects
- * a word, a triple one a line), a drag that extends it, a release that ends it. The selection is installed in the
+ * a word, a triple one a whole line with its indentation), a drag that extends it, a release that ends it. The selection is installed in the
  * terminal, which shows it in its render state and keeps it as the content moves.
  *
  * Each call takes a cell and a position in pixels, which the gesture uses to tell a click from a drag and a
@@ -48,7 +48,7 @@ public class GhosttySelectionGesture(private val terminal: GhosttyTerminal) : Au
      * at [xPx] and [yPx] pixels.
      *
      * A single click selects nothing yet: it is what a drag starts from. A double click selects the word under
-     * the pointer, and a triple click the line. Clicks are told from one another by their [timeNs] (a monotonic
+     * the pointer, and a triple click the whole line, even a blank one. Clicks are told from one another by their [timeNs] (a monotonic
      * clock), their distance ([repeatDistancePx]) and the time between them ([repeatIntervalNs]).
      *
      * @return Whether there is a selection now, installed in the terminal. `false` means that nothing is
@@ -190,7 +190,6 @@ public class GhosttySelectionGesture(private val terminal: GhosttyTerminal) : Au
 
     private fun apply(arena: Arena, event: MemorySegment): Boolean {
         val selection = arena.allocate(GhosttySelection.layout())
-        GhosttySelection.size(selection, GhosttySelection.layout().byteSize())
         val result = GhosttyVt.ghostty_selection_gesture_event(gesture, terminal.handle, event, selection)
         if (result == GhosttyVt.GHOSTTY_NO_VALUE()) return false
         checkResult(result, "ghostty_selection_gesture_event")

@@ -33,7 +33,7 @@ public class GhosttyTerminalScrollViewportValue {
         GhosttyVt.C_LONG_LONG.withName("row"),
         GhosttyVt.C_LONG_LONG.withName("delta_prompt"),
         MemoryLayout.sequenceLayout(2, GhosttyVt.C_LONG_LONG).withName("_padding")
-    ).withName("$anon$341:9");
+    ).withName("$anon$143:9");
 
     /**
      * The layout of this union

@@ -23,7 +23,7 @@ import static java.lang.foreign.MemoryLayout.PathElement.*;
  *     _Bool visible;
  *     _Bool blinking;
  *     _Bool password_input;
- *     GhosttyRenderStateCursorVisualStyle visual_style;
+ *     GhosttyCursorStyle visual_style;
  * }
  * }
  */
@@ -45,7 +45,7 @@ public class GhosttyRenderStateCursor {
         GhosttyVt.C_BOOL.withName("password_input"),
         MemoryLayout.paddingLayout(2),
         GhosttyVt.C_INT.withName("visual_style")
-    ).withName("$anon$1023:9");
+    ).withName("$anon$540:9");
 
     /**
      * The layout of this struct
@@ -411,7 +411,7 @@ public class GhosttyRenderStateCursor {
     /**
      * Layout for field:
      * {@snippet lang=c :
-     * GhosttyRenderStateCursorVisualStyle visual_style
+     * GhosttyCursorStyle visual_style
      * }
      */
     public static final OfInt visual_style$layout() {
@@ -423,7 +423,7 @@ public class GhosttyRenderStateCursor {
     /**
      * Offset for field:
      * {@snippet lang=c :
-     * GhosttyRenderStateCursorVisualStyle visual_style
+     * GhosttyCursorStyle visual_style
      * }
      */
     public static final long visual_style$offset() {
@@ -433,7 +433,7 @@ public class GhosttyRenderStateCursor {
     /**
      * Getter for field:
      * {@snippet lang=c :
-     * GhosttyRenderStateCursorVisualStyle visual_style
+     * GhosttyCursorStyle visual_style
      * }
      */
     public static int visual_style(MemorySegment struct) {
@@ -443,7 +443,7 @@ public class GhosttyRenderStateCursor {
     /**
      * Setter for field:
      * {@snippet lang=c :
-     * GhosttyRenderStateCursorVisualStyle visual_style
+     * GhosttyCursorStyle visual_style
      * }
      */
     public static void visual_style(MemorySegment struct, int fieldValue) {

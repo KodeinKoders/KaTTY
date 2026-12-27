@@ -145,9 +145,9 @@ public class GhosttyRenderState : AutoCloseable {
                     visible = GhosttyRenderStateCursor.visible(cursor),
                     blinking = GhosttyRenderStateCursor.blinking(cursor),
                     style = when (GhosttyRenderStateCursor.visual_style(cursor)) {
-                        GhosttyVt.GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_BAR() -> GhosttyCursorStyle.BAR
-                        GhosttyVt.GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_UNDERLINE() -> GhosttyCursorStyle.UNDERLINE
-                        GhosttyVt.GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_BLOCK_HOLLOW() -> GhosttyCursorStyle.BLOCK_HOLLOW
+                        GhosttyVt.GHOSTTY_CURSOR_STYLE_BAR() -> GhosttyCursorStyle.BAR
+                        GhosttyVt.GHOSTTY_CURSOR_STYLE_UNDERLINE() -> GhosttyCursorStyle.UNDERLINE
+                        GhosttyVt.GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW() -> GhosttyCursorStyle.BLOCK_HOLLOW
                         else -> GhosttyCursorStyle.BLOCK
                     },
                     passwordInput = GhosttyRenderStateCursor.password_input(cursor),
@@ -292,7 +292,7 @@ public class GhosttyRenderState : AutoCloseable {
     // The id that a color of a style stands for: a palette index as it is, a color as its 24 bits, nothing as 0.
     private fun styleColorId(color: MemorySegment): Int {
         val value = GhosttyStyleColor.value(color)
-        return when (GhosttyStyleColor.tag(color)) {
+        return when (GhosttyStyleColor.tag(color).toInt()) {
             GhosttyVt.GHOSTTY_STYLE_COLOR_PALETTE() -> GhosttyStyleColorValue.palette(value).toInt() and 0xFF
             GhosttyVt.GHOSTTY_STYLE_COLOR_RGB() -> {
                 val rgb = GhosttyStyleColorValue.rgb(value)
@@ -328,18 +328,20 @@ public class GhosttyRenderState : AutoCloseable {
     }
 
     private fun readStyle(): GhosttyCellStyle {
-        GhosttyStyle.size(scratchStyle, GhosttyStyle.sizeof())
         checkResult(cellValue(GhosttyVt.GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE(), scratchStyle), "ghostty_render_state_row_cells_get(STYLE)")
+        val flags = GhosttyStyle.flags(scratchStyle).toInt()
+        operator fun Int.contains(flag: Short) = this and flag.toInt() != 0
+        val underline = (flags and GhosttyVt.GHOSTTY_STYLE_UNDERLINE_MASK().toInt()) shr GhosttyVt.GHOSTTY_STYLE_UNDERLINE_SHIFT()
         return GhosttyCellStyle(
-            bold = GhosttyStyle.bold(scratchStyle),
-            italic = GhosttyStyle.italic(scratchStyle),
-            faint = GhosttyStyle.faint(scratchStyle),
-            blink = GhosttyStyle.blink(scratchStyle),
-            inverse = GhosttyStyle.inverse(scratchStyle),
-            invisible = GhosttyStyle.invisible(scratchStyle),
-            strikethrough = GhosttyStyle.strikethrough(scratchStyle),
-            overline = GhosttyStyle.overline(scratchStyle),
-            underline = GhosttyUnderline.entries.getOrElse(GhosttyStyle.underline(scratchStyle)) { GhosttyUnderline.SINGLE },
+            bold = GhosttyVt.GHOSTTY_STYLE_FLAG_BOLD() in flags,
+            italic = GhosttyVt.GHOSTTY_STYLE_FLAG_ITALIC() in flags,
+            faint = GhosttyVt.GHOSTTY_STYLE_FLAG_FAINT() in flags,
+            blink = GhosttyVt.GHOSTTY_STYLE_FLAG_BLINK() in flags,
+            inverse = GhosttyVt.GHOSTTY_STYLE_FLAG_INVERSE() in flags,
+            invisible = GhosttyVt.GHOSTTY_STYLE_FLAG_INVISIBLE() in flags,
+            strikethrough = GhosttyVt.GHOSTTY_STYLE_FLAG_STRIKETHROUGH() in flags,
+            overline = GhosttyVt.GHOSTTY_STYLE_FLAG_OVERLINE() in flags,
+            underline = GhosttyUnderline.entries.getOrElse(underline) { GhosttyUnderline.SINGLE },
             underlineColor = readUnderlineColor(GhosttyStyle.underline_color(scratchStyle)),
         )
     }
@@ -360,7 +362,7 @@ public class GhosttyRenderState : AutoCloseable {
     // The bright color that a bold cell has in place of its normal one: `null` when it is not one of the 8 normal colors.
     private fun brightForeground(): GhosttyRgb? {
         val color = GhosttyStyle.fg_color(scratchStyle)
-        if (GhosttyStyleColor.tag(color) != GhosttyVt.GHOSTTY_STYLE_COLOR_PALETTE()) return null
+        if (GhosttyStyleColor.tag(color).toInt() != GhosttyVt.GHOSTTY_STYLE_COLOR_PALETTE()) return null
         val index = GhosttyStyleColorValue.palette(GhosttyStyleColor.value(color)).toInt() and 0xFF
         return if (index < 8) updatePalette()[index + 8] else null
     }
@@ -368,7 +370,7 @@ public class GhosttyRenderState : AutoCloseable {
     // The color that an underline has, with a palette index resolved by the palette of this update: `null` when it has none.
     private fun readUnderlineColor(color: MemorySegment): GhosttyRgb? {
         val value = GhosttyStyleColor.value(color)
-        return when (GhosttyStyleColor.tag(color)) {
+        return when (GhosttyStyleColor.tag(color).toInt()) {
             GhosttyVt.GHOSTTY_STYLE_COLOR_PALETTE() -> {
                 val index = GhosttyStyleColorValue.palette(value).toInt() and 0xFF
                 updatePalette()[index]
@@ -378,7 +380,7 @@ public class GhosttyRenderState : AutoCloseable {
         }
     }
 
-    // Null when the cell has no explicit color: GHOSTTY_INVALID_VALUE is the answer, not an error.
+    // Null when the cell has no explicit color: GHOSTTY_NO_VALUE is the answer, not an error.
     private fun readCellColor(data: Int): GhosttyRgb? =
         if (cellValue(data, scratchRgb) == GhosttyVt.GHOSTTY_SUCCESS()) readRgb(scratchRgb) else null
 
