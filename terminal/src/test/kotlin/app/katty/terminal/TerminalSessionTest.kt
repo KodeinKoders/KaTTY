@@ -454,18 +454,22 @@ class TerminalSessionTest {
 
     @Test
     fun saysWhetherTheProgramAskedForTheMouse() {
-        val session = start("""printf '\033[?1000h'; sleep 0.5; printf '\033[?1000l'; sleep 30""")
+        // The program waits for a line, so that it asks after the first frame was looked at.
+        val session = start("""read line; printf '\033[?1000h'; sleep 0.5; printf '\033[?1000l'; sleep 30""")
         assertEquals(false, session.frames.value.mouseTracking)
 
+        session.sendText("\r")
         session.awaitFrame { it.mouseTracking }
         session.awaitFrame { !it.mouseTracking }
     }
 
     @Test
     fun followsThePointerShapeThatTheProgramAskedFor() {
-        val session = start("""printf '\033]22;pointer\033\\'; sleep 30""")
+        // The program waits for a line, so that it asks after the first frame was looked at.
+        val session = start("""read line; printf '\033]22;pointer\033\\'; sleep 30""")
         assertEquals(TerminalPointerShape.TEXT, session.frames.value.pointerShape, "The text cursor, until it is told otherwise")
 
+        session.sendText("\r")
         session.awaitFrame { it.pointerShape == TerminalPointerShape.POINTER }
     }
 
