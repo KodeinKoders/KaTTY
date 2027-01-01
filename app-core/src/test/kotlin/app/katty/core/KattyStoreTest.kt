@@ -49,6 +49,20 @@ class KattyStoreTest {
     }
 
     @Test
+    fun aWorkspaceKeepsWhatOpensItsImagesApartFromItsIde() {
+        addProject()
+        val first = state.projects.single().workspaces.first().id
+        store.setWorkspaceIde(first, Ide.XCODE)
+
+        store.setWorkspaceImageOpener(first, ImageOpener.DEFAULT_VIEWER)
+
+        assertEquals("DEFAULT_VIEWER", state.projects.single().workspaces.first().imageOpener)
+        assertEquals("XCODE", state.projects.single().workspaces.first().ide, "Its IDE stays")
+        store.setWorkspaceImageOpener(first, null)
+        assertNull(state.projects.single().workspaces.first().imageOpener)
+    }
+
+    @Test
     fun theCommandThatWasRunIsOfferedToItsWorkspaceThenToTheOthersOfItsProject() {
         addProject()
         val project = state.projects.single().id

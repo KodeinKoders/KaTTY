@@ -31,6 +31,7 @@ val notOnWindows = mapOf(
     "app.katty.core.CursorStoreTest.aResumedChatWithAConversationKeepsItsTimeSoItIsTheOneOfTheCommandLine" to agentFiles,
     "app.katty.core.CursorStoreTest.aSubAgentsChatIsNotTheOnesOfTheTerminalAndAnotherDirectoryHasItsOwnFolder" to agentFiles,
     "app.katty.core.GitStatusTest.theShimOfMacOSIsOnlyTakenWithTheDeveloperTools" to "the shim of git of macOS",
+    "app.katty.core.ImagesTest.aLinkNamedAsAnImageIsOpenedOnlyWhenItLeadsToAnImage" to links,
     "app.katty.core.KiloStoreTest.aLogOfAnotherFolderOrASessionTheDatabaseDoesNotKnowIsNotTaken" to agentFiles,
     "app.katty.core.KiloStoreTest.aLogThatNamesNothingLeavesTheNewestSessionOfTheDirectorySinceTheProcessStarted" to agentFiles,
     "app.katty.core.KiloStoreTest.theDatabaseIsTheOneThatTheProcessHasOpenWhateverItsChannel" to agentFiles,

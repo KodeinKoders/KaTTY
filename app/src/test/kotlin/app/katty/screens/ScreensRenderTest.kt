@@ -121,4 +121,15 @@ class ScreensRenderTest {
         assertTrue(light.count(0xD4E2FF) > 1000)
         assertTrue(dark.count(0x2E436E) > 1000)
     }
+
+    @Test
+    fun drawsTheQuestionOfWhatOpensAnImageInBothThemes() {
+        val image = app.katty.terminal.TerminalFilePosition("/Users/me/Desktop/Capture d’écran 2026-12-29 à 13.02.11.png")
+        val light = render("open-image-light", 1000, 700) { OpenImageDialog(image, "refactor-auth", onOpen = { _, _ -> }, onCancel = {}) }
+        val dark = render("open-image-dark", 1000, 700, dark = true) { OpenImageDialog(image, "refactor-auth", onOpen = { _, _ -> }, onCancel = {}) }
+
+        // The row that the keys are on.
+        assertTrue(light.count(0xD4E2FF) > 1000)
+        assertTrue(dark.count(0x2E436E) > 1000)
+    }
 }

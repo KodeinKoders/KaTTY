@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import app.katty.core.Ide
+import app.katty.core.ImageOpener
 import app.katty.terminal.TerminalFilePosition
 import app.katty.ui.KattyTheme
 import kotlin.test.Test
@@ -63,6 +64,21 @@ class IdeChooserTest {
         assertEquals(0, cancelled, "A click in the dialog, where nothing takes it")
         onRoot().performTouchInput { click(Offset(5f, 5f)) }
         assertEquals(1, cancelled)
+    }
+
+    @Test
+    fun anImageIsOfferedTheViewerAndTheFileManagerAndNoIde() = runComposeUiTest {
+        val answers = mutableListOf<Pair<ImageOpener, Boolean>>()
+        val image = TerminalFilePosition("/Users/me/Desktop/Capture.png")
+        setContent { KattyTheme(false) { OpenImageDialog(image, "api", onOpen = { opener, remember -> answers += opener to remember }, onCancel = {}) } }
+
+        onNodeWithText("Open Capture.png with…").assertExists()
+        onNodeWithContentDescription("Visual Studio Code").assertDoesNotExist()
+        onNodeWithContentDescription("Default image viewer").performClick()
+        onNodeWithText("Always use it in “api”").performClick()
+        onNodeWithContentDescription(Ide.FINDER.displayName).performClick()
+
+        assertEquals(listOf(ImageOpener.DEFAULT_VIEWER to false, ImageOpener.FILE_MANAGER to true), answers)
     }
 
     @Test

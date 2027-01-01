@@ -178,6 +178,7 @@ A middle click pastes the last selection; on Linux, the selection is the system'
 * ⌘-click opens the links that programs print, and the addresses written in the text.
 * ⌘-click on the path of a file or a folder (`src/Foo.kt:42:5` in what a compiler printed, `README.adoc` in `git status`, `src` in `ls`) opens it in your IDE, a file at its line.
 KaTTY asks which IDE, or the Finder (File Explorer on Windows, the file manager on Linux), and can keep the answer for the workspace; the workspace's menu changes it.
+An image (`.png`, `.jpg`, `.gif`, `.webp`, `.tiff`…, not `.svg`) goes to no IDE: KaTTY asks whether to open it in the default image viewer of the system or to show it in the file manager, and can keep that answer for the workspace too.
 * Images appear in the terminal: the Kitty graphics protocol.
 * The history has a scrollbar that hides when you do not use it.
 * On a Mac, the line-editing keys of macOS work in the shell: ⌥← and ⌥→ move by word, ⌘← and ⌘→ go to the start and the end of the line, ⌘⌫ deletes to the start.

@@ -53,6 +53,8 @@ public data class Project(
  * @param ide The [Ide] that opens the files whose paths are clicked in its terminals, by its name (read with [Ide.named]: a name that this
  * version does not know is none), `null` when the user is asked each time. A name and not the [Ide] itself, so that a state written by another
  * version with an IDE that this one does not have is still read.
+ * @param imageOpener The [ImageOpener] that opens the images whose paths are clicked in its terminals (see [isImageFile]), by its name (read with
+ * [ImageOpener.named]), `null` when the user is asked each time. Apart from [ide]: an image does not go to the IDEs.
  * @param runCommand The command that was run last in its run terminal (the terminal that only runs one command, over its panes), which the next run
  * is offered; `null` when it ran none. The run terminal itself is not kept: its program cannot outlive the application.
  * @param environment The name of the environment (see [Environments]) that its shells are given, `null` for none: its project's when it was made.
@@ -68,6 +70,7 @@ public data class Workspace(
     val layout: PaneNode,
     val focused: TerminalId? = null,
     val ide: String? = null,
+    val imageOpener: String? = null,
     val runCommand: String? = null,
     val environment: String? = null,
     @Transient val maximized: TerminalId? = null,

@@ -33,6 +33,7 @@ class WindowControllerEnvironmentTest {
         }
         override fun openIn(application: String, directory: String) = Unit
         override fun openFile(ide: app.katty.core.Ide, application: String, file: app.katty.terminal.TerminalFilePosition) = Unit
+        override fun openImage(path: String) = Unit
         override fun openBoardWindow() = Unit
         override fun openAbout() = Unit
     }

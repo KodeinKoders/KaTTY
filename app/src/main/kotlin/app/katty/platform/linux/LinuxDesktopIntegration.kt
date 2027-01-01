@@ -63,6 +63,12 @@ internal object LinuxDesktopIntegration : DesktopIntegration {
 
     override fun openWebPage(page: File) = inBackground { openWebPageNow(page) }
 
+    // `xdg-open`, started without the launcher's variables (AWT's `open` would give it `:<app>/lib/app` in `LD_LIBRARY_PATH`), else AWT.
+    override fun openImage(file: File) = inBackground {
+        val xdgOpen = findExecutable("xdg-open", searchPath())
+        if (xdgOpen == null) app.katty.platform.openWithAwt(file) else start(listOf(xdgOpen.toString(), file.absolutePath), file.path)
+    }
+
     private fun inBackground(action: () -> Unit) {
         thread(name = "katty-desktop", isDaemon = true) {
             try {

@@ -42,6 +42,8 @@ class WindowControllerTest {
     private val restarted = mutableListOf<TerminalId>()
     private val opened = mutableListOf<Pair<String, String>>()
     private val openedFiles = mutableListOf<Pair<app.katty.core.Ide, app.katty.terminal.TerminalFilePosition>>()
+    private val revealed = mutableListOf<String>()
+    private val openedImages = mutableListOf<String>()
     // What the save panel is asked (its folder and the name it proposes), and what it answers.
     private val saveRequests = mutableListOf<Pair<String?, String>>()
     private var saveAnswer: String? = null
@@ -56,12 +58,17 @@ class WindowControllerTest {
         }
         override fun copy(text: String) = Unit
         override fun readClipboard(): String? = null
-        override fun reveal(directory: String) = Unit
+        override fun reveal(directory: String) {
+            revealed += directory
+        }
         override fun openIn(application: String, directory: String) {
             opened += application to directory
         }
         override fun openFile(ide: app.katty.core.Ide, application: String, file: app.katty.terminal.TerminalFilePosition) {
             openedFiles += ide to file
+        }
+        override fun openImage(path: String) {
+            openedImages += path
         }
         override fun openBoardWindow() = Unit
         override fun openAbout() = Unit
@@ -394,6 +401,106 @@ class WindowControllerTest {
         assertEquals(listOf(app.katty.core.Ide.FINDER to file), openedFiles)
         assertEquals("FINDER", state.selectedWorkspace!!.ide)
         assertEquals(listOf(idea), controller.paletteHandlers().ides, "A project's folder is already revealed by its own command")
+    }
+
+    // Real files: the default viewer is only given an image that is on the disk, by its real path.
+    private val pictures = kotlin.io.path.createTempDirectory("katty-pictures")
+    private fun picture(name: String) = app.katty.terminal.TerminalFilePosition(
+        java.nio.file.Files.createFile(pictures.resolve(name)).toString(),
+    )
+    private val image by lazy { picture("Capture d’écran.png") }
+    private fun real(file: app.katty.terminal.TerminalFilePosition) = java.nio.file.Path.of(file.path).toRealPath().toString()
+
+    @kotlin.test.AfterTest
+    fun deletePictures() {
+        pictures.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun anImageIsNotOpenedInTheIdeOfItsWorkspaceButAskedAbout() {
+        controller.installedIdes = mapOf(idea to "com.jetbrains.intellij")
+        store.setWorkspaceIde(state.selection.workspace!!, idea)
+
+        controller.openFile(terminal, image)
+
+        assertEquals(ImageRequest(state.selection.workspace!!, image), controller.choosingImageOpener)
+        assertNull(controller.choosingIde)
+        assertTrue(controller.blockingDialog, "The question has the keys")
+        assertEquals(emptyList(), openedFiles + revealed + openedImages, "Nothing is opened before the answer")
+    }
+
+    @Test
+    fun anImageIsAskedAboutWhenNoIdeIsInstalled() {
+        controller.openFile(terminal, image)
+
+        assertEquals(ImageRequest(state.selection.workspace!!, image), controller.choosingImageOpener)
+    }
+
+    @Test
+    fun theDefaultViewerThatTheUserSaysToRememberOpensTheNextImagesOfTheWorkspaceAtOnce() {
+        controller.openFile(terminal, image)
+
+        controller.answerImageOpener(app.katty.core.ImageOpener.DEFAULT_VIEWER, remember = true)
+
+        assertNull(controller.choosingImageOpener)
+        assertEquals("DEFAULT_VIEWER", state.selectedWorkspace!!.imageOpener)
+        assertNull(state.selectedWorkspace!!.ide, "Not an IDE")
+        val next = picture("photo.JPG")
+        controller.openFile(terminal, next)
+        assertNull(controller.choosingImageOpener, "Not asked again")
+        assertEquals(listOf(real(image), real(next)), openedImages)
+        assertEquals(emptyList(), revealed)
+    }
+
+    @Test
+    fun theFileManagerShowsTheImageAndIsAskedAgainWhenNotRemembered() {
+        controller.openFile(terminal, image)
+
+        controller.answerImageOpener(app.katty.core.ImageOpener.FILE_MANAGER, remember = false)
+        controller.openFile(terminal, image)
+
+        assertEquals(listOf(image.path), revealed)
+        assertEquals(emptyList(), openedImages)
+        assertNull(state.selectedWorkspace!!.imageOpener)
+        assertEquals(ImageRequest(state.selection.workspace!!, image), controller.choosingImageOpener)
+    }
+
+    @Test
+    fun anImageThatIsNotOnTheDiskIsShownInItsFolderRatherThanOpened() {
+        store.setWorkspaceImageOpener(state.selection.workspace!!, app.katty.core.ImageOpener.DEFAULT_VIEWER)
+        val gone = app.katty.terminal.TerminalFilePosition(pictures.resolve("deleted.png").toString())
+
+        controller.openFile(terminal, gone)
+
+        assertEquals(emptyList(), openedImages)
+        assertEquals(listOf(gone.path), revealed)
+    }
+
+    @Test
+    fun anSvgAndAFolderNamedAsAnImageGoToTheIde() {
+        controller.installedIdes = mapOf(idea to "com.jetbrains.intellij")
+        store.setWorkspaceIde(state.selection.workspace!!, idea)
+        store.setWorkspaceImageOpener(state.selection.workspace!!, app.katty.core.ImageOpener.DEFAULT_VIEWER)
+        val svg = app.katty.terminal.TerminalFilePosition("/tmp/project/logo.svg")
+        val folder = app.katty.terminal.TerminalFilePosition("/tmp/project/icons.png", directory = true)
+
+        controller.openFile(terminal, svg)
+        controller.openFile(terminal, folder)
+
+        assertEquals(listOf(idea to svg, idea to folder), openedFiles)
+        assertEquals(emptyList(), openedImages)
+    }
+
+    @Test
+    fun theQuestionAboutAnImageOfAWorkspaceThatIsClosedGoes() {
+        val other = store.addWorkspace(state.selection.project!!, "other")!!
+        store.selectWorkspace(other)
+        controller.openFile(terminal, image)
+
+        store.closeWorkspace(other)
+        controller.dropStaleRenames()
+
+        assertNull(controller.choosingImageOpener)
     }
 
     @Test

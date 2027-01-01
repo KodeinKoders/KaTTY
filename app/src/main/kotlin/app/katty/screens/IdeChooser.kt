@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.katty.core.Ide
+import app.katty.core.ImageOpener
 import app.katty.terminal.TerminalFilePosition
 import app.katty.ui.CheckSetting
 import app.katty.ui.DialogScrim
@@ -62,12 +63,33 @@ internal const val ASK_EVERY_TIME = "Ask every time"
 @Composable
 fun OpenFileDialog(file: TerminalFilePosition, workspace: String, ides: List<Ide>, onOpen: (ide: Ide, remember: Boolean) -> Unit, onCancel: () -> Unit) {
     var keep by remember { mutableStateOf(false) }
-    IdeDialog(
+    ChoiceDialog(
         title = "Open ${fileLabel(file)} in…",
         message = homeShortened(file.path),
         options = ides,
+        label = { it.displayName },
         current = null,
-        onChoose = { ide -> if (ide != null) onOpen(ide, keep) },
+        onChoose = { ide -> onOpen(ide, keep) },
+        onCancel = onCancel,
+    ) {
+        CheckSetting("Always use it in “$workspace”", keep, { keep = it })
+    }
+}
+
+/**
+ * Asked when the path of an image (see `isImageFile`) is clicked in a terminal of a workspace that keeps no answer for its images: the image viewer of
+ * the system, or the file manager, never the IDEs. As [OpenFileDialog] otherwise: the box makes the workspace keep the answer for its next images.
+ */
+@Composable
+fun OpenImageDialog(file: TerminalFilePosition, workspace: String, onOpen: (opener: ImageOpener, remember: Boolean) -> Unit, onCancel: () -> Unit) {
+    var keep by remember { mutableStateOf(false) }
+    ChoiceDialog(
+        title = "Open ${File(file.path).name} with…",
+        message = homeShortened(file.path),
+        options = ImageOpener.entries,
+        label = { it.displayName },
+        current = null,
+        onChoose = { opener -> onOpen(opener, keep) },
         onCancel = onCancel,
     ) {
         CheckSetting("Always use it in “$workspace”", keep, { keep = it })
@@ -80,10 +102,11 @@ fun OpenFileDialog(file: TerminalFilePosition, workspace: String, ides: List<Ide
  */
 @Composable
 fun WorkspaceIdeDialog(workspace: String, ides: List<Ide>, current: Ide?, onChoose: (Ide?) -> Unit, onCancel: () -> Unit) {
-    IdeDialog(
+    ChoiceDialog(
         title = "Default IDE of “$workspace”",
         message = "It opens the files and folders whose paths you click in its terminals with ${linkModifierName()}.",
         options = listOf(null) + ides,
+        label = { it?.displayName ?: ASK_EVERY_TIME },
         current = current,
         onChoose = onChoose,
         onCancel = onCancel,
@@ -96,15 +119,16 @@ internal fun fileLabel(file: TerminalFilePosition): String =
 
 internal fun homeShortened(path: String): String = path.abbreviatedHome()
 
-// A list of IDEs (`null` is none) over the scrim: the keys move in it and choose wherever the focus is in the dialog, and it starts on the one that
-// the workspace has.
+// A list of choices (IDEs, `null` being none, or what opens an image) over the scrim: the keys move in it and choose wherever the focus is in the
+// dialog, and it starts on the one that the workspace has.
 @Composable
-private fun IdeDialog(
+private fun <T> ChoiceDialog(
     title: String,
     message: String,
-    options: List<Ide?>,
-    current: Ide?,
-    onChoose: (Ide?) -> Unit,
+    options: List<T>,
+    label: (T) -> String,
+    current: T?,
+    onChoose: (T) -> Unit,
     onCancel: () -> Unit,
     footer: (@Composable () -> Unit)? = null,
 ) {
@@ -131,9 +155,9 @@ private fun IdeDialog(
                 OneLine(message, color = colors.muted)
             }
             Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().focusRequester(focus).focusable()) {
-                options.forEachIndexed { index, ide ->
+                options.forEachIndexed { index, option ->
                     // The one that the workspace has; no row is checked in a list that has no row of none and is not given one.
-                    IdeRow(ide?.displayName ?: ASK_EVERY_TIME, highlighted = index == highlighted, checked = ide == current) { onChoose(ide) }
+                    IdeRow(label(option), highlighted = index == highlighted, checked = option == current) { onChoose(option) }
                 }
             }
             Row(

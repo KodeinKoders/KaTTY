@@ -113,6 +113,7 @@ import app.katty.screens.ExportHistoryDialog
 import app.katty.screens.MessageDialog
 import app.katty.screens.PresentedKeysOverlay
 import app.katty.screens.OpenFileDialog
+import app.katty.screens.OpenImageDialog
 import app.katty.screens.PasteDialog
 import app.katty.screens.WorkspaceIdeDialog
 import app.katty.screens.QuitDialog
@@ -243,6 +244,9 @@ internal fun KattyWindowContent(
             // The system is asked where the IDE is.
             override fun openFile(ide: Ide, application: String, file: app.katty.terminal.TerminalFilePosition) {
                 windowScope.launch(Dispatchers.IO) { desktopIntegration.openFile(ide, application, file) }
+            }
+            override fun openImage(path: String) {
+                windowScope.launch(Dispatchers.IO) { desktopIntegration.openImage(java.io.File(path)) }
             }
             override fun openBoardWindow() = openBoardWindow()
             override fun openAbout() = openAbout()
@@ -944,6 +948,12 @@ internal fun KattyWindowContent(
                 val workspace = state.projects.flatMap { it.workspaces }.firstOrNull { it.id == request.workspace }
                 if (workspace != null) {
                     OpenFileDialog(request.file, workspace.name, ides, onOpen = controller::answerIde, onCancel = { controller.choosingIde = null })
+                }
+            }
+            controller.choosingImageOpener?.let { request ->
+                val workspace = state.projects.flatMap { it.workspaces }.firstOrNull { it.id == request.workspace }
+                if (workspace != null) {
+                    OpenImageDialog(request.file, workspace.name, onOpen = controller::answerImageOpener, onCancel = { controller.choosingImageOpener = null })
                 }
             }
             controller.editingWorkspaceIde?.let { id ->

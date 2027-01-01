@@ -43,6 +43,13 @@ internal interface DesktopIntegration {
      */
     fun openWebPage(page: File)
 
+    /**
+     * Opens the image [file] in the application that the system has for its type (Preview, Photos, the image viewer of the desktop): only for a
+     * regular file whose extension is an image's (`isImageFile`), since a file opened that way may run (a script, an application). Not for the UI
+     * thread. A failure is logged.
+     */
+    fun openImage(file: File) = openWithAwt(file)
+
     /** Keeps a held key from showing a menu of accents instead of repeating it, before the first key is typed. A failure is logged. */
     fun disablePressAndHold()
 
@@ -98,6 +105,17 @@ internal fun browse(page: File) {
         java.awt.Desktop.getDesktop().browse(page.toURI())
     } catch (e: Exception) {
         LoggerFactory.getLogger(DesktopIntegration::class.java).warn("Could not open {} in a browser", page, e)
+    }
+}
+
+/** AWT opens [file] in the application of its type: LaunchServices on macOS, the association of its extension on Windows. A failure is logged. */
+internal fun openWithAwt(file: File) {
+    try {
+        val desktop = java.awt.Desktop.getDesktop()
+        if (desktop.isSupported(java.awt.Desktop.Action.OPEN)) desktop.open(file)
+        else LoggerFactory.getLogger(DesktopIntegration::class.java).warn("This system has no way to open {}", file)
+    } catch (e: Exception) {
+        LoggerFactory.getLogger(DesktopIntegration::class.java).warn("Could not open {}", file, e)
     }
 }
 

@@ -232,6 +232,11 @@ public class KattyStore(
         edit { state -> state.mapWorkspaces { if (it.id == id) it.copy(ide = ide?.name) else it } }
     }
 
+    /** Sets what opens the images whose paths are clicked in the terminals of a workspace, or takes it off with `null`. */
+    public fun setWorkspaceImageOpener(id: WorkspaceId, opener: ImageOpener?) {
+        edit { state -> state.mapWorkspaces { if (it.id == id) it.copy(imageOpener = opener?.name) else it } }
+    }
+
     /**
      * Sets the environment that the new workspaces of the project [id] are given, `null` for none. Its workspaces keep theirs: their shells were
      * started with it (see [setWorkspacesEnvironment]).

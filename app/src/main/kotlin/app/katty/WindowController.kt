@@ -34,6 +34,9 @@ import app.katty.screens.homeAbbreviated
 import app.katty.core.GitChangesDisplay
 import app.katty.core.GitReader
 import app.katty.core.Ide
+import app.katty.core.ImageOpener
+import app.katty.core.isImageFile
+import app.katty.core.realImagePath
 import app.katty.core.CUSTOM_SHELL
 import app.katty.core.InstalledShell
 import app.katty.core.KattyState
@@ -115,6 +118,9 @@ internal interface WindowPlatform {
     /** Opens [file] at its line in [ide], installed as [application]. */
     fun openFile(ide: Ide, application: String, file: TerminalFilePosition)
 
+    /** Opens the image at [path] in the application that the system has for its type. */
+    fun openImage(path: String)
+
     fun openBoardWindow()
 
     fun openAbout()
@@ -130,6 +136,9 @@ internal data class RestoreRequest(val directory: String, val saved: Project)
 
 /** The path of a [file] that was clicked in a terminal of [workspace], whose IDE the user chooses. */
 internal data class IdeRequest(val workspace: WorkspaceId, val file: TerminalFilePosition)
+
+/** An image whose path was clicked in a terminal of [workspace], which waits for the user to say what opens it. */
+internal data class ImageRequest(val workspace: WorkspaceId, val file: TerminalFilePosition)
 
 /**
  * The question of what the run terminal of [workspace] runs, in [directory]: it starts with [initial], the command that was run last, and says that
@@ -284,6 +293,9 @@ internal class WindowController(
 
     // A file whose path was clicked, waiting for the IDE that opens it; and the workspace whose IDE is being chosen from its menu.
     var choosingIde by mutableStateOf<IdeRequest?>(null)
+
+    /** The image whose path was clicked, while the user is asked what opens it (the workspace keeps no answer): see [openFile]. */
+    var choosingImageOpener by mutableStateOf<ImageRequest?>(null)
     var editingWorkspaceIde by mutableStateOf<WorkspaceId?>(null)
 
     // The terminal whose history is being exported, while its format is chosen, and why the last export failed, until the user has read it.
@@ -373,7 +385,7 @@ internal class WindowController(
     /** What is on top of the window has the keys, and ends in its own way: the palette with its shortcut, a dialog with its buttons. */
     val blockingDialog: Boolean by derivedStateOf {
         picking != null || closingWorkspace != null || closingTerminal != null || restartingTerminal != null || removing != null || pasting != null ||
-            quitting != null || recentOpen || restoring != null || choosingIde != null || editingWorkspaceIde != null || exportingHistory != null || exportFailure != null ||
+            quitting != null || recentOpen || restoring != null || choosingIde != null || choosingImageOpener != null || editingWorkspaceIde != null || exportingHistory != null || exportFailure != null ||
             runRequest != null || confirmingRun != null || stoppingRun != null || restartingRun != null || diagnosing != null || requestingCommand != null ||
             environmentRestart?.fromSettings == false || installQuestion
     }
@@ -873,10 +885,16 @@ internal class WindowController(
 
     /**
      * Opens the file or the folder whose path was clicked in [terminal]: in the IDE of its workspace when it has one that is installed, else the user
-     * is asked which (an IDE that the workspace keeps and that is not installed any more is asked about again).
+     * is asked which (an IDE that the workspace keeps and that is not installed any more is asked about again). An image ([isImageFile]) goes to no
+     * IDE: to the image viewer of the system or the file manager, which the workspace keeps apart ([app.katty.core.Workspace.imageOpener]), else the user is asked.
      */
     fun openFile(terminal: TerminalId, file: TerminalFilePosition) {
         val workspace = state.locate(terminal)?.workspace ?: return
+        if (isImageFile(file.path, file.directory)) {
+            val opener = ImageOpener.named(workspace.imageOpener)
+            if (opener != null) openImageWith(opener, file) else choosingImageOpener = ImageRequest(workspace.id, file)
+            return
+        }
         val kept = Ide.named(workspace.ide)?.takeIf { it in installedIdes }
         if (kept != null) openFileIn(kept, file) else if (installedIdes.isNotEmpty()) choosingIde = IdeRequest(workspace.id, file)
     }
@@ -893,6 +911,21 @@ internal class WindowController(
     fun setWorkspaceIde(workspace: WorkspaceId, ide: Ide?) {
         editingWorkspaceIde = null
         store.setWorkspaceIde(workspace, ide)
+    }
+
+    /** The user chose [opener] for the image that waits, and whether the workspace keeps it for the next ones. */
+    fun answerImageOpener(opener: ImageOpener, remember: Boolean) {
+        val request = choosingImageOpener ?: return
+        choosingImageOpener = null
+        if (remember) store.setWorkspaceImageOpener(request.workspace, opener)
+        openImageWith(opener, request.file)
+    }
+
+    private fun openImageWith(opener: ImageOpener, file: TerminalFilePosition) = when (opener) {
+        // The file itself, when it is an image: a link named as one is shown in its folder instead, since its target would be opened by its own type.
+        ImageOpener.DEFAULT_VIEWER -> realImagePath(file.path)?.let(platform::openImage) ?: platform.reveal(file.path)
+        // Shown selected in its folder, as the Finder of the IDEs shows a file.
+        ImageOpener.FILE_MANAGER -> platform.reveal(file.path)
     }
 
     private fun openFileIn(ide: Ide, file: TerminalFilePosition) {
@@ -1149,6 +1182,7 @@ internal class WindowController(
         // A question about the IDE of a workspace that was closed meanwhile.
         fun gone(id: WorkspaceId) = current.projects.none { p -> p.workspaces.any { it.id == id } }
         choosingIde?.let { if (gone(it.workspace)) choosingIde = null }
+        choosingImageOpener?.let { if (gone(it.workspace)) choosingImageOpener = null }
         editingWorkspaceIde?.let { if (gone(it)) editingWorkspaceIde = null }
         // The format of the history of a terminal that is gone.
         exportingHistory?.let { if (current.locate(it) == null) exportingHistory = null }
